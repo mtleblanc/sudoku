@@ -5,14 +5,16 @@
   width: min(90vw, 32rem);
   aspect-ratio: 1;
   border: 3px solid var(--grid-strong);
-  background: var(--grid-strong);
-  gap: 1px;
+  background: var(--cell-bg);
   border-radius: 6px;
   overflow: hidden;
 }
 
 .sudoku-cell {
-  border: none;
+  /* Thin separators between adjacent cells. */
+  border: 0 solid var(--grid-thin);
+  border-right-width: 1px;
+  border-bottom-width: 1px;
   outline: none;
   text-align: center;
   font-size: clamp(1.1rem, 5vw, 1.8rem);
@@ -26,12 +28,23 @@
   transition: background-color 0.12s ease;
 }
 
-/* Thicker separators between 3x3 boxes, drawn as extra gap via margins. */
+/* Drop the trailing borders on the last column/row so they don't
+   double up against the outer grid border. */
+.sudoku-cell:nth-child(9n) {
+  border-right-width: 0;
+}
+.sudoku-cell:nth-child(n + 73) {
+  border-bottom-width: 0;
+}
+
+/* Thick separators on the 3x3 box boundaries. */
 .sudoku-cell.border-right {
-  margin-right: 2px;
+  border-right-width: 3px;
+  border-right-color: var(--grid-strong);
 }
 .sudoku-cell.border-bottom {
-  margin-bottom: 2px;
+  border-bottom-width: 3px;
+  border-bottom-color: var(--grid-strong);
 }
 
 .sudoku-cell:hover {
@@ -54,6 +67,7 @@
 
 :root {
   --grid-strong: #334155;
+  --grid-thin: #cbd5e1;
   --cell-bg: #ffffff;
   --cell-hover: #f1f5f9;
   --cell-focus: #e0f2fe;
@@ -65,7 +79,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --grid-strong: #64748b;
+    --grid-strong: #94a3b8;
+    --grid-thin: #475569;
     --cell-bg: #1e293b;
     --cell-hover: #273449;
     --cell-focus: #1e3a5f;

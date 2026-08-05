@@ -11,6 +11,20 @@ export function emptyBoard(): Board {
   return new Array(81).fill(EMPTY);
 }
 
+export function testBoard(): Board {
+  return [0,0,6, 4,0,7, 0,0,0,
+          0,0,0, 0,8,0, 0,0,5,
+          0,2,0, 0,1,0, 0,0,0,
+
+          0,9,0, 7,6,0, 0,0,0,
+          7,0,3, 0,9,8, 0,2,6,
+          0,5,0, 0,0,0, 0,9,7,
+
+          0,0,2, 8,0,1, 0,0,4,
+          0,1,0, 0,0,9, 0,6,0,
+          0,3,7, 0,5,0, 8,0,0];
+}
+
 export const indexToRowCol = (i: number): [number, number] => [Math.floor(i / 9), i % 9];
 export const rowColToIndex = (row: number, col: number): number => row * 9 + col;
 export const boxIndex = (row: number, col: number): number =>
@@ -47,4 +61,11 @@ export function findConflicts(board: Board): Set<number> {
   }
 
   return conflicts;
+}
+
+export function solve(board: Board): Board {
+  let possibilities = board.map((i: number) => i == 0 ? new Set<number>([1,2,3,4,5,6,7,8,9]) : new Set<number>([i]));
+  for(const idx in board) {
+    const [row , col] = indexToRowCol(idx);
+  }
 }

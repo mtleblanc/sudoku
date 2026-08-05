@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import SudokuGrid from './SudokuGrid';
-import { emptyBoard } from './sudoku';
+import { emptyBoard, testBoard, solve } from './sudoku';
 import type { Board } from './sudoku';
 import './App.css';
 
 export default function App() {
-  const [board, setBoard] = useState<Board>(emptyBoard);
+  const [board, setBoard] = useState<Board>(testBoard);
 
   return (
     <main className="app">
@@ -20,7 +20,7 @@ export default function App() {
         <button type="button" className="btn" onClick={() => setBoard(emptyBoard())}>
           Clear
         </button>
-        <button type="button" className="btn btn-primary" disabled title="Coming next">
+        <button type="button" className="btn btn-primary" onClick={() => setBoard(solve(board))}>
           Solve
         </button>
       </div>
