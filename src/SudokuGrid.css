@@ -1,0 +1,77 @@
+.sudoku-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  width: min(90vw, 32rem);
+  aspect-ratio: 1;
+  border: 3px solid var(--grid-strong);
+  background: var(--grid-strong);
+  gap: 1px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.sudoku-cell {
+  border: none;
+  outline: none;
+  text-align: center;
+  font-size: clamp(1.1rem, 5vw, 1.8rem);
+  font-weight: 500;
+  background: var(--cell-bg);
+  color: var(--cell-text);
+  caret-color: transparent;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  transition: background-color 0.12s ease;
+}
+
+/* Thicker separators between 3x3 boxes, drawn as extra gap via margins. */
+.sudoku-cell.border-right {
+  margin-right: 2px;
+}
+.sudoku-cell.border-bottom {
+  margin-bottom: 2px;
+}
+
+.sudoku-cell:hover {
+  background: var(--cell-hover);
+}
+
+.sudoku-cell:focus {
+  background: var(--cell-focus);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.sudoku-cell.conflict {
+  background: var(--conflict-bg);
+  color: var(--conflict-text);
+}
+
+.sudoku-cell.conflict:focus {
+  box-shadow: inset 0 0 0 2px var(--conflict-text);
+}
+
+:root {
+  --grid-strong: #334155;
+  --cell-bg: #ffffff;
+  --cell-hover: #f1f5f9;
+  --cell-focus: #e0f2fe;
+  --cell-text: #0f172a;
+  --accent: #2563eb;
+  --conflict-bg: #fee2e2;
+  --conflict-text: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --grid-strong: #64748b;
+    --cell-bg: #1e293b;
+    --cell-hover: #273449;
+    --cell-focus: #1e3a5f;
+    --cell-text: #f1f5f9;
+    --accent: #60a5fa;
+    --conflict-bg: #7f1d1d;
+    --conflict-text: #fecaca;
+  }
+}
