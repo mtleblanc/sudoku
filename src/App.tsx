@@ -20,7 +20,10 @@ export default function App() {
         <button type="button" className="btn" onClick={() => setBoard(emptyBoard())}>
           Clear
         </button>
-        <button type="button" className="btn btn-primary" onClick={() => setBoard(solve(board))}>
+        <button
+          type="button"
+          className="btn btn-primary" onClick={() => setBoard(solve(board))}
+        >
           Solve
         </button>
       </div>
