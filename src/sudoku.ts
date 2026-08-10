@@ -64,28 +64,61 @@ export function findConflicts(board: Board): Set<number> {
   return conflicts;
 }
 
-function removeConflicts(idx: number, board: Board, possibilities: Set<number>[]) {
-  const val = board[idx];
-  if (val == 0) return;
-  const reAdd = possibilities[idx].has(val);
-  const [row, col] = indexToRowCol(idx);
-  const box = boxIndex(row, col);
-  const rowStart = rowColToIndex(row, 0);
-  for (let i = 0; i < 9; i++) {
-    possibilities[rowStart + i].delete(val);
-  }
-  const colStart = rowColToIndex(0, col);
-  for (let i = 0; i < 9; i++) {
-    possibilities[colStart + i * 9].delete(val);
-  }
+type Domain = Set<number>;
 
-  const boxStart = Math.floor(box / 3) * 27 + (box % 3) * 3;
-  for (let x = 0; x < 3; x++)
-    for (let y = 0; y < 3; y++) {
-      possibilities[boxStart + x + y * 9].delete(val);
+type Constraint = {
+  cells: number[];
+  prune(domains: Domain[], filled: number[], index?: number): boolean;
+  check(grid: number[]): boolean;
+};
+
+function pruneSudoku(domains: Domain[], filled: number[], index?: number) {
+  let changed = false;
+  if (index === undefined) {
+    filled.forEach((v, i) => {
+      if (v != 0) changed ||= pruneSudoku(domains, filled, i);
+    });
+    return changed;
+  }
+  let item = filled[index];
+  domains.forEach((v, i) => {
+    if (i == index) return;
+    if (v.has(item)) changed = true;
+    v.delete(item);
+  });
+  return changed;
+}
+
+function checkSudoku(cells: number[]) {
+  return (grid: number[]) => {
+    const filled = cells.map((i) => grid[i]).filter((v) => v != 0);
+    return filled.length == new Set(filled).size;
+  };
+}
+
+function sudokuConstraint(cells: number[]): Constraint {
+  return {
+    cells: cells,
+    prune: pruneSudoku,
+    check: checkSudoku(cells),
+  };
+}
+
+function row(r: number): Constraint {
+  return sudokuConstraint(Array.from({ length: 9 }, (_, i) => i + r * 9));
+}
+function column(c: number): Constraint {
+  return sudokuConstraint(Array.from({ length: 9 }, (_, i) => i * 9 + c));
+}
+
+function box(b: number): Constraint {
+  let cells = [];
+  const boxStart = Math.floor(b / 3) * 27 + (b % 3) * 3;
+  for (let x = 0; x < 3; ++x)
+    for (let y = 0; y < 3; ++y) {
+      cells.push(boxStart + x + y * 9);
     }
-
-  if (reAdd) possibilities[idx].add(val);
+  return sudokuConstraint(cells);
 }
 
 type SolveResult =
@@ -98,8 +131,29 @@ function unique(board: Board): SolveResult {
 const invalid: SolveResult = { kind: 'invalid' };
 const ambiguous: SolveResult = { kind: 'ambiguous' };
 
-function isSolved(board: Board) {
+function isFilled(board: Board) {
   return !board.some((v) => v == 0);
+}
+
+const constraints: Constraint[] = Array.from({ length: 9 }, (_, i) => [
+  row(i),
+  column(i),
+  box(i),
+]).flat();
+
+function removeConflicts(idx: number, board: Board, possibilities: Set<number>[]) {
+  const val = board[idx];
+  if (val == 0) return;
+
+  for (const c of constraints) {
+    const cellIndex = c.cells.indexOf(idx);
+    if (idx == -1) continue;
+    c.prune(
+      c.cells.map((i) => possibilities[i]),
+      c.cells.map((i) => board[i]),
+      cellIndex,
+    );
+  }
 }
 
 export function solveRecursive(board: Board): SolveResult {
@@ -123,7 +177,7 @@ export function solveRecursive(board: Board): SolveResult {
     }
   }
 
-  if (isSolved(board)) return unique(board);
+  if (isFilled(board)) return unique(board);
 
   if (possibilities.some((v) => v.size == 0)) {
     return invalid;
