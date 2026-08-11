@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import SudokuGrid from './SudokuGrid';
-import { emptyBoard, testBoard, solve } from './sudoku';
+import { emptyBoard, testBoard, solve, generate } from './sudoku';
 import type { Board } from './sudoku';
 import './App.css';
 
@@ -22,9 +22,17 @@ export default function App() {
         </button>
         <button
           type="button"
-          className="btn btn-primary" onClick={() => setBoard(solve(board))}
+          className="btn btn-primary"
+          onClick={() => setBoard(solve(board))}
         >
           Solve
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setBoard(generate().puzzle)}
+        >
+          Generate
         </button>
       </div>
     </main>
