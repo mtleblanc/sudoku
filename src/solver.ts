@@ -1,6 +1,6 @@
 import type { Board, Cell } from './sudoku';
 import type { Constraint, Domain } from './constraints';
-import { Dom } from './constraints';
+import { BitfieldDomain as Dom } from './constraints';
 import { minIndex } from './util';
 
 export type SolveResult =

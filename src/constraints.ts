@@ -6,7 +6,8 @@ export interface Domain extends Iterable<number> {
   clear(): void;
   size: number;
 }
-export const Dom = {
+
+export const SetDomain = {
   fullDomain(): Domain {
     return new Set(Array.from({ length: 9 }, (_, i) => i + 1));
   },
@@ -17,6 +18,65 @@ export const Dom = {
 
   clone(d: Domain): Domain {
     return new Set(d);
+  },
+};
+
+export class Bitfield implements Domain {
+  private bits: number = 0;
+
+  constructor(other?: Bitfield | number) {
+    if (other && other instanceof Bitfield) this.bits = other.bits;
+    else if (other) this.bits = other;
+  }
+
+  bit(v: number): number {
+    return 1 << (v - 1);
+  }
+
+  has(v: number) {
+    return (this.bits & this.bit(v)) !== 0;
+  }
+
+  clear() {
+    this.bits = 0;
+  }
+
+  delete(v: number) {
+    const bit = this.bit(v);
+    const had = (this.bits & bit) !== 0;
+    this.bits &= ~bit;
+    return had;
+  }
+
+  get size() {
+    let bits = this.bits;
+    let count = 0;
+    while (bits) {
+      bits &= bits - 1;
+      count++;
+    }
+    return count;
+  }
+
+  *[Symbol.iterator]() {
+    let bits = this.bits;
+    while (bits) {
+      const nextBit = bits & -bits;
+      yield 32 - Math.clz32(nextBit);
+      bits &= bits - 1;
+    }
+  }
+}
+
+export const BitfieldDomain = {
+  fullDomain(): Domain {
+    return new Bitfield((1 << 9) - 1);
+  },
+  singleDomain(v: number): Domain {
+    return new Bitfield(1 << (v - 1));
+  },
+  clone(d: Domain): Domain {
+    return new Bitfield(d as Bitfield);
   },
 };
 
