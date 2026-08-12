@@ -44,12 +44,12 @@ export class Solver {
     board = [...board];
     this.recursionCount++;
 
-    if (this.recursionCount % 10000 == 0) {
+    if (this.recursionCount % 10000 === 0) {
       if (this.progressCallback) this.progressCallback(this.recursionCount);
     }
     if (!possibilities) {
       possibilities = board.map((i: Cell) =>
-        i == 0 ? Dom.fullDomain() : Dom.singleDomain(i),
+        i === 0 ? Dom.fullDomain() : Dom.singleDomain(i),
       );
       for (let idx = 0; idx < board.length; ++idx) {
         if (!this.removeConflicts(idx, possibilities)) {
@@ -61,7 +61,7 @@ export class Solver {
     while (updated) {
       updated = false;
       for (let idx = 0; idx < board.length; ++idx) {
-        if (board[idx] == 0 && possibilities[idx].size == 1) {
+        if (board[idx] === 0 && possibilities[idx].size === 1) {
           const [firstChoice] = possibilities[idx];
           board[idx] = firstChoice;
           if (!this.removeConflicts(idx, possibilities)) {
@@ -74,7 +74,7 @@ export class Solver {
 
     if (this.isFilled(board)) return unique(board);
 
-    if (possibilities.some((v) => v.size == 0)) {
+    if (possibilities.some((v) => v.size === 0)) {
       return invalid;
     }
 
@@ -83,13 +83,13 @@ export class Solver {
         1 + this.constraintLookup[i].map((c) => c.c.weight).reduce((l, r) => l + r, 0)
       );
     };
-    let leastPossibilities = minIndex(possibilities, (p, i) =>
+    const leastPossibilities = minIndex(possibilities, (p, i) =>
       p.size > 1 ? p.size / cellWeight(i) : Infinity,
     );
     let solved;
     for (const v of possibilities[leastPossibilities]) {
       board[leastPossibilities] = v;
-      let nextPossibilities = possibilities.map(Dom.clone);
+      const nextPossibilities = possibilities.map(Dom.clone);
       nextPossibilities[leastPossibilities] = Dom.singleDomain(v);
       this.removeConflicts(leastPossibilities, nextPossibilities);
       const speculative = this.solve(board, nextPossibilities);
@@ -108,14 +108,14 @@ export class Solver {
   }
 
   private isFilled(board: Board) {
-    return !board.some((v) => v == 0);
+    return !board.some((v) => v === 0);
   }
 
   private removeConflicts(idx: number, possibilities: Domain[]) {
-    if (possibilities[idx].size != 1) return true;
+    if (possibilities[idx].size !== 1) return true;
     for (const { c, i } of this.constraintLookup[idx]) {
-      let domains = c.cells.map((n) => possibilities[n]);
-      if (c.prune(domains, i) && domains.some((d) => d.size == 0)) {
+      const domains = c.cells.map((n) => possibilities[n]);
+      if (c.prune(domains, i) && domains.some((d) => d.size === 0)) {
         c.weight += 1;
         this.decayWeights();
         return false;

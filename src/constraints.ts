@@ -28,11 +28,11 @@ export type Constraint = {
 };
 
 function pruneSudoku(domains: Domain[], index: number) {
-  if (domains[index].size != 1) return true;
+  if (domains[index].size !== 1) return true;
   let changed = false;
-  let [item] = domains[index];
+  const [item] = domains[index];
   domains.forEach((v, i) => {
-    if (i == index) return;
+    if (i === index) return;
     changed = v.delete(item) || changed;
   });
   return changed;
@@ -40,8 +40,8 @@ function pruneSudoku(domains: Domain[], index: number) {
 
 function checkSudoku(cells: number[]) {
   return (grid: number[]) => {
-    const filled = cells.map((i) => grid[i]).filter((v) => v != EMPTY);
-    return filled.length == new Set(filled).size;
+    const filled = cells.map((i) => grid[i]).filter((v) => v !== EMPTY);
+    return filled.length === new Set(filled).size;
   };
 }
 
@@ -87,7 +87,7 @@ export function column(c: number): Constraint[] {
 }
 
 export function box(b: number): Constraint[] {
-  let cells = [];
+  const cells = [];
   const boxStart = Math.floor(b / 3) * 27 + (b % 3) * 3;
   for (let x = 0; x < 3; ++x)
     for (let y = 0; y < 3; ++y) {
@@ -101,7 +101,7 @@ export function germanWhisper(cells: number[]): Constraint {
     cells: cells,
     prune(domains: Domain[], index: number) {
       let changed = false;
-      if (domains[index].size != 1) return true;
+      if (domains[index].size !== 1) return true;
       const [n] = domains[index];
       if (index > 0) {
         for (const v of domains[index - 1]) {
@@ -119,7 +119,7 @@ export function germanWhisper(cells: number[]): Constraint {
     },
     check(grid: number[]) {
       return cells.every(
-        (v, i, a) => i == 0 || Math.abs(grid[cells[v]] - grid[cells[a[i - 1]]]) < 5,
+        (v, i, a) => i === 0 || Math.abs(grid[cells[v]] - grid[cells[a[i - 1]]]) < 5,
       );
     },
     weight: 1,

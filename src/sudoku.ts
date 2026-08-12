@@ -70,11 +70,11 @@ const sudokuConstraints: Constraint[] = Array.from({ length: 9 }, (_, i) => [
 ]).flat(2);
 
 export function generate(): { puzzle: Board; solution: Board } {
-  let puzzle = emptyBoard();
-  let solver = new Solver(sudokuConstraints);
+  const puzzle = emptyBoard();
+  const solver = new Solver(sudokuConstraints);
   for (let found = false; !found;) {
-    let idx = Math.floor(Math.random() * puzzle.length);
-    if (puzzle[idx] != 0) continue;
+    const idx = Math.floor(Math.random() * puzzle.length);
+    if (puzzle[idx] !== EMPTY) continue;
     puzzle[idx] = Math.floor(Math.random() * 9) + 1;
     console.log('Set', idx, 'to', puzzle[idx]);
     solver.reset();
@@ -85,7 +85,7 @@ export function generate(): { puzzle: Board; solution: Board } {
         break;
       case 'invalid':
         console.log('invalid, backtracking');
-        puzzle[idx] = 0;
+        puzzle[idx] = EMPTY;
         break;
       case 'ambiguous':
         console.log('ambiguous');
@@ -94,23 +94,23 @@ export function generate(): { puzzle: Board; solution: Board } {
   }
   for (let updated = true; updated;) {
     updated = false;
-    let redundant = [];
+    const redundant = [];
     for (let idx = 0; idx < puzzle.length; idx++) {
       const v = puzzle[idx];
-      if (v == 0) continue;
-      puzzle[idx] = 0;
+      if (v === EMPTY) continue;
+      puzzle[idx] = EMPTY;
       solver.reset();
-      if (solver.solve(puzzle).kind == 'solved') redundant.push(idx);
+      if (solver.solve(puzzle).kind === 'solved') redundant.push(idx);
       puzzle[idx] = v;
     }
     if (redundant.length > 0) {
       updated = true;
-      let removeIdx = redundant[Math.floor(Math.random() * redundant.length)];
-      puzzle[removeIdx] = 0;
+      const removeIdx = redundant[Math.floor(Math.random() * redundant.length)];
+      puzzle[removeIdx] = EMPTY;
     }
   }
-  let solve = solver.solve(puzzle);
-  let solution = solve.kind == 'solved' ? solve.board : [];
+  const solve = solver.solve(puzzle);
+  const solution = solve.kind === 'solved' ? solve.board : [];
   console.log(solve);
   console.log(puzzle);
   return { puzzle: puzzle, solution: solution };
@@ -119,6 +119,6 @@ export function generate(): { puzzle: Board; solution: Board } {
 export function solve(board: Board): Board {
   const solver = new Solver(sudokuConstraints);
   const solved = solver.solve(board);
-  if (solved.kind == 'solved') return solved.board;
+  if (solved.kind === 'solved') return solved.board;
   return board;
 }
