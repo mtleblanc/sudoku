@@ -11,7 +11,7 @@ function classicConstraints(): Constraint[] {
 }
 
 // Silent progress callback so tests don't spam the console.
-const makeSolver = () => new Solver(classicConstraints(), () => {});
+const makeSolver = () => new Solver(classicConstraints());
 
 describe('Solver — classic sudoku', () => {
   test('solves a valid puzzle to a complete, conflict-free grid that keeps the givens', () => {

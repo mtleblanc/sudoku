@@ -41,15 +41,15 @@ export function findConflicts(board: Board): Set<number> {
 
   for (let i = 0; i < 81; i++) {
     const [r, c] = indexToRowCol(i);
-    groups[r].push(i); // rows 0-8
-    groups[9 + c].push(i); // cols 9-17
-    groups[18 + boxIndex(r, c)].push(i); // boxes 18-26
+    groups[r]!.push(i); // rows 0-8
+    groups[9 + c]!.push(i); // cols 9-17
+    groups[18 + boxIndex(r, c)]!.push(i); // boxes 18-26
   }
 
   for (const group of groups) {
     const seen = new Map<number, number>(); // value -> first index that held it
     for (const idx of group) {
-      const val = board[idx];
+      const val = board[idx]!;
       if (val === EMPTY) continue;
       const first = seen.get(val);
       if (first !== undefined) {
@@ -97,7 +97,7 @@ export function generate(): { puzzle: Board; solution: Board } {
     updated = false;
     const redundant = [];
     for (let idx = 0; idx < puzzle.length; idx++) {
-      const v = puzzle[idx];
+      const v = puzzle[idx]!;
       if (v === EMPTY) continue;
       puzzle[idx] = EMPTY;
       solver.reset();
@@ -106,7 +106,7 @@ export function generate(): { puzzle: Board; solution: Board } {
     }
     if (redundant.length > 0) {
       updated = true;
-      const removeIdx = redundant[Math.floor(Math.random() * redundant.length)];
+      const removeIdx = redundant[Math.floor(Math.random() * redundant.length)]!;
       puzzle[removeIdx] = EMPTY;
     }
   }
@@ -127,6 +127,6 @@ export function solve(board: Board): Board {
 // Solve with the classic sudoku rules plus any extra (variant) constraints,
 // returning the full result so callers can distinguish solved/ambiguous/invalid.
 export function solvePuzzle(board: Board, extra: Constraint[] = []): SolveResult {
-  const solver = new Solver([...sudokuConstraints, ...extra], () => {});
+  const solver = new Solver([...sudokuConstraints, ...extra]);
   return solver.solve(board);
 }

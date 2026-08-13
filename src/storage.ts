@@ -13,11 +13,11 @@ function isSnapshot(v: unknown): v is Snapshot {
   if (typeof v !== 'object' || v === null) return false;
   const s = v as Record<string, unknown>;
   return (
-    Array.isArray(s.board) &&
-    s.board.length === 81 &&
-    s.board.every((n) => typeof n === 'number') &&
-    Array.isArray(s.whispers) &&
-    s.whispers.every((w) => Array.isArray(w) && w.every((n) => typeof n === 'number'))
+    Array.isArray(s['board']) &&
+    s['board'].length === 81 &&
+    s['board'].every((n) => typeof n === 'number') &&
+    Array.isArray(s['whispers']) &&
+    s['whispers'].every((w) => Array.isArray(w) && w.every((n) => typeof n === 'number'))
   );
 }
 

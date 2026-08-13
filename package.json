@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check": "prettier --check . && oxlint && tsc -b && vitest run && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

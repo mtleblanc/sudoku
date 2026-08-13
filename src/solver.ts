@@ -20,13 +20,28 @@ export class Solver {
   private readonly constraints: Constraint[];
   private readonly constraintLookup: CellConstraints[];
   private recursionCount = 0;
-  private readonly progressCallback?: ProgressCallback;
+  private readonly progressCallback?: ProgressCallback | undefined;
+  private readonly size: number;
 
-  constructor(constraints: Constraint[], progressCallback?: ProgressCallback) {
+  // invariants:
+  //   c of constraints has c.cells between 0 and SIZE-1
+  //   constraintLookup.size == SIZE
+  constructor(
+    constraints: Constraint[],
+    size: number = 81,
+    progressCallback?: ProgressCallback,
+  ) {
     this.constraints = constraints;
-    this.constraintLookup = Array.from({ length: 81 }, (): CellConstraints => []);
+    this.size = size;
+    this.constraintLookup = Array.from({ length: size }, (): CellConstraints => []);
     for (const c of constraints) {
-      c.cells.forEach((v, i) => this.constraintLookup[v].push({ c: c, i: i }));
+      c.cells.forEach((v, i) => {
+        const cellConstraint = this.constraintLookup[v];
+        if (cellConstraint === undefined) {
+          throw new Error('Constraint referenced cell not in grid');
+        }
+        cellConstraint.push({ c: c, i: i });
+      });
     }
     this.progressCallback = progressCallback;
     this.reset();
@@ -37,30 +52,36 @@ export class Solver {
     for (const c of this.constraints) c.weight = 1;
   }
 
-  public solve(board: Board, possibilities?: Bitfield[]): SolveResult {
+  public solve(board: Board): SolveResult {
+    if (!Array.isArray(board) || board.length !== this.size)
+      throw new Error('Solve called with missized board');
+
+    const possibilities = board.map((i: Cell) =>
+      i === 0 ? Bitfield.full() : Bitfield.single(i),
+    );
+    for (let idx = 0; idx < board.length; ++idx) {
+      if (!this.removeConflicts(idx, possibilities)) {
+        return invalid;
+      }
+    }
+    return this.solveRecursive(board, possibilities);
+  }
+
+  // precondition: possibilities.size == board.size == this.size
+  private solveRecursive(board: Board, possibilities: Bitfield[]): SolveResult {
     board = [...board];
     this.recursionCount++;
 
     if (this.recursionCount % 10000 === 0) {
       this.progressCallback?.(this.recursionCount);
     }
-    if (!possibilities) {
-      possibilities = board.map((i: Cell) =>
-        i === 0 ? Bitfield.full() : Bitfield.single(i),
-      );
-      for (let idx = 0; idx < board.length; ++idx) {
-        if (!this.removeConflicts(idx, possibilities)) {
-          return invalid;
-        }
-      }
-    }
     let updated = true;
     while (updated) {
       updated = false;
       for (let idx = 0; idx < board.length; ++idx) {
-        if (board[idx] === 0 && possibilities[idx].size === 1) {
-          const [firstChoice] = possibilities[idx];
-          board[idx] = firstChoice;
+        if (board[idx] === 0 && possibilities[idx]!.size === 1) {
+          const [firstChoice] = possibilities[idx]!;
+          board[idx] = firstChoice!;
           if (!this.removeConflicts(idx, possibilities)) {
             return invalid;
           }
@@ -75,21 +96,29 @@ export class Solver {
       return invalid;
     }
 
+    // valid if i is a valid board index
     const cellWeight = (i: number) => {
       return (
-        1 + this.constraintLookup[i].map((c) => c.c.weight).reduce((l, r) => l + r, 0)
+        1 + this.constraintLookup[i]!.map((c) => c.c.weight).reduce((l, r) => l + r, 0)
       );
     };
-    const leastPossibilities = minIndex(possibilities, (p, i) =>
+
+    const mostRestrictedIndex = minIndex(possibilities, (p, i) =>
       p.size > 1 ? p.size / cellWeight(i) : Infinity,
     );
+    if (mostRestrictedIndex === -1) {
+      // should not happen - board is not filled and no domain is empty. If every domain had size 1, board would have been filled by the update loop.
+      // weights should be nonnegative, so the +1 in cellWeight should prevent division by 0
+      throw new Error('Logic error');
+    }
     let solved;
-    for (const v of possibilities[leastPossibilities]) {
-      board[leastPossibilities] = v;
+    // minIndex returns -1 or a valid index, and -1 is checked above
+    for (const v of possibilities[mostRestrictedIndex]!) {
+      board[mostRestrictedIndex] = v;
       const nextPossibilities = possibilities.map((d) => d.clone());
-      nextPossibilities[leastPossibilities] = Bitfield.single(v);
-      this.removeConflicts(leastPossibilities, nextPossibilities);
-      const speculative = this.solve(board, nextPossibilities);
+      nextPossibilities[mostRestrictedIndex] = Bitfield.single(v);
+      this.removeConflicts(mostRestrictedIndex, nextPossibilities);
+      const speculative = this.solveRecursive(board, nextPossibilities);
       switch (speculative.kind) {
         case 'solved':
           if (solved) return ambiguous;
@@ -108,10 +137,12 @@ export class Solver {
     return !board.some((v) => v === 0);
   }
 
+  //precondition: idx is a valid board index
+  //              possibilities.size == this.size
   private removeConflicts(idx: number, possibilities: Bitfield[]) {
-    if (possibilities[idx].size !== 1) return true;
-    for (const { c, i } of this.constraintLookup[idx]) {
-      const domains = c.cells.map((n) => possibilities[n]);
+    if (possibilities[idx]!.size !== 1) return true;
+    for (const { c, i } of this.constraintLookup[idx]!) {
+      const domains = c.cells.map((n) => possibilities[n]!);
       if (c.prune(domains, i) && domains.some((d) => d.size === 0)) {
         c.weight += 1;
         this.decayWeights();

@@ -51,7 +51,7 @@ export default function App() {
   const [savingAs, setSavingAs] = useState(false);
   const [saveName, setSaveName] = useState('');
 
-  const { board, whispers } = history.stack[history.index];
+  const { board, whispers } = history.stack[history.index]!; // history invariant - index is valid
   const canUndo = history.index > 0;
   const canRedo = history.index < history.stack.length - 1;
   const savedNames = Object.keys(saved);
