@@ -1,6 +1,7 @@
 import type { Constraint } from './constraints';
 import { row, column, box } from './constraints';
 import { Solver } from './solver';
+import type { SolveResult } from './solver';
 
 export type Cell = number;
 export type Board = Cell[];
@@ -121,4 +122,11 @@ export function solve(board: Board): Board {
   const solved = solver.solve(board);
   if (solved.kind === 'solved') return solved.board;
   return board;
+}
+
+// Solve with the classic sudoku rules plus any extra (variant) constraints,
+// returning the full result so callers can distinguish solved/ambiguous/invalid.
+export function solvePuzzle(board: Board, extra: Constraint[] = []): SolveResult {
+  const solver = new Solver([...sudokuConstraints, ...extra], () => {});
+  return solver.solve(board);
 }

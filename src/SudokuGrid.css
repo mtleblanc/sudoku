@@ -1,9 +1,49 @@
+.grid-wrap {
+  position: relative;
+  width: min(90vw, 32rem);
+  aspect-ratio: 1;
+}
+
+.grid-wrap.drawing-mode {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* While drawing, let the grid container receive all pointer events so it can
+   track the pointer geometrically; the cells themselves stay out of the way. */
+.grid-wrap.drawing-mode .sudoku-cell {
+  pointer-events: none;
+}
+
+.whisper-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.whisper-line {
+  fill: none;
+  stroke: #16a34a;
+  stroke-width: 0.17;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.whisper-line.whisper-drawing {
+  opacity: 0.5;
+}
+
 .sudoku-grid {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   grid-template-rows: repeat(9, 1fr);
-  width: min(90vw, 32rem);
-  aspect-ratio: 1;
+  width: 100%;
+  height: 100%;
   border: 3px solid var(--grid-strong);
   background: var(--cell-bg);
   border-radius: 6px;

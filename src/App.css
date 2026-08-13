@@ -27,6 +27,32 @@
 .app-actions {
   display: flex;
   gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.storage-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+.select,
+.text-input {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--grid-strong);
+  background: var(--cell-bg);
+  color: var(--cell-text);
+}
+
+.current-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0.75;
 }
 
 .btn {
@@ -56,4 +82,16 @@
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.btn-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.app-status {
+  margin: 0;
+  font-weight: 600;
+  opacity: 0.85;
 }
