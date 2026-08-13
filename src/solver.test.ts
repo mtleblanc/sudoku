@@ -19,7 +19,8 @@ describe('Solver — classic sudoku', () => {
     const result = makeSolver().solve(puzzle);
 
     expect(result.kind).toBe('solved');
-    if (result.kind !== 'solved') return; // narrows result.board below
+    // narrows result.board below
+    if (result.kind !== 'solved') return;
     const solution = result.board;
 
     // every cell filled
@@ -43,15 +44,17 @@ describe('Solver — classic sudoku', () => {
 
   test('reports a barely-constrained board as ambiguous', () => {
     const board = emptyBoard();
+    // two givens — far too few to pin a unique solution
     board[0] = 1;
-    board[1] = 2; // two givens — far too few to pin a unique solution
+    board[1] = 2;
     expect(makeSolver().solve(board).kind).toBe('ambiguous');
   });
 
   test('reports a board with a duplicate in a unit as invalid', () => {
     const board = emptyBoard();
+    // same row → no completion exists
     board[0] = 5;
-    board[1] = 5; // same row → no completion exists
+    board[1] = 5;
     expect(makeSolver().solve(board).kind).toBe('invalid');
   });
 

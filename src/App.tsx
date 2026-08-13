@@ -1,9 +1,10 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useState } from 'react';
 import SudokuGrid from './SudokuGrid';
 import type { GridMode } from './SudokuGrid';
+import Toolbar from './Toolbar';
+import StorageBar from './StorageBar';
 import { emptyBoard, testBoard, solvePuzzle, generate } from './sudoku';
 import { germanWhisper } from './constraints';
-import type { Board } from './sudoku';
 import type { Snapshot } from './storage';
 import {
   loadCurrent,
@@ -12,38 +13,10 @@ import {
   persistSaved,
   copySnapshot,
 } from './storage';
+import { useHistory } from './useHistory';
 import './App.css';
 
-interface History {
-  stack: Snapshot[];
-  index: number;
-}
-
-type HistoryAction =
-  { type: 'commit'; snapshot: Snapshot } | { type: 'undo' } | { type: 'redo' };
-
-function historyReducer(state: History, action: HistoryAction): History {
-  switch (action.type) {
-    case 'commit':
-      // Drop any redo branch, then push the new snapshot as the current state.
-      return {
-        stack: [...state.stack.slice(0, state.index + 1), action.snapshot],
-        index: state.index + 1,
-      };
-    case 'undo':
-      return state.index > 0 ? { ...state, index: state.index - 1 } : state;
-    case 'redo':
-      return state.index < state.stack.length - 1
-        ? { ...state, index: state.index + 1 }
-        : state;
-  }
-}
-
 export default function App() {
-  const [history, dispatch] = useReducer(historyReducer, null, (): History => {
-    const current = loadCurrent() ?? { board: testBoard(), whispers: [] };
-    return { stack: [current], index: 0 };
-  });
   const [saved, setSaved] = useState<Record<string, Snapshot>>(loadSaved);
   const [currentName, setCurrentName] = useState<string | null>(null);
   const [mode, setMode] = useState<GridMode>('edit');
@@ -51,9 +24,22 @@ export default function App() {
   const [savingAs, setSavingAs] = useState(false);
   const [saveName, setSaveName] = useState('');
 
-  const { board, whispers } = history.stack[history.index]!; // history invariant - index is valid
-  const canUndo = history.index > 0;
-  const canRedo = history.index < history.stack.length - 1;
+  const {
+    board,
+    whispers,
+    canUndo,
+    canRedo,
+    commit,
+    commitBoard,
+    commitWhispers,
+    addWhisper,
+    undo,
+    redo,
+  } = useHistory(
+    () => loadCurrent() ?? { board: testBoard(), whispers: [] },
+    () => setStatus(''),
+  );
+
   const savedNames = Object.keys(saved);
 
   // Autosave the current snapshot (only the current state, never the history).
@@ -65,39 +51,6 @@ export default function App() {
   useEffect(() => {
     persistSaved(saved);
   }, [saved]);
-
-  const commit = (snapshot: Snapshot) => dispatch({ type: 'commit', snapshot });
-  const commitBoard = (next: Board) => commit({ board: next, whispers });
-  const commitWhispers = (next: number[][]) => commit({ board, whispers: next });
-  const addWhisper = (path: number[]) => commitWhispers([...whispers, path]);
-
-  const undo = () => {
-    dispatch({ type: 'undo' });
-    setStatus('');
-  };
-  const redo = () => {
-    dispatch({ type: 'redo' });
-    setStatus('');
-  };
-
-  // Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y to redo.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      const key = e.key.toLowerCase();
-      if (key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        dispatch({ type: 'undo' });
-        setStatus('');
-      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
-        e.preventDefault();
-        dispatch({ type: 'redo' });
-        setStatus('');
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   const handleSolve = () => {
     const result = solvePuzzle(board, whispers.map(germanWhisper));
@@ -183,6 +136,19 @@ export default function App() {
     setStatus(`Deleted "${name}"`);
   };
 
+  const toggleMode = () => setMode((m) => (m === 'whisper' ? 'edit' : 'whisper'));
+  const clearWhispers = () => {
+    commitWhispers([]);
+    setStatus('');
+  };
+  const cancelSaveAs = () => {
+    setSavingAs(false);
+    setSaveName('');
+  };
+  const deleteCurrent = () => {
+    if (currentName) deleteSave(currentName);
+  };
+
   return (
     <main className="app">
       <header className="app-header">
@@ -202,115 +168,33 @@ export default function App() {
         onAddWhisper={addWhisper}
       />
 
-      <div className="app-actions">
-        <button
-          type="button"
-          className={`btn${mode === 'whisper' ? ' btn-active' : ''}`}
-          onClick={() => setMode((m) => (m === 'whisper' ? 'edit' : 'whisper'))}
-        >
-          {mode === 'whisper' ? 'Done drawing' : 'Draw whisper'}
-        </button>
-        <button type="button" className="btn" disabled={!canUndo} onClick={undo}>
-          Undo
-        </button>
-        <button type="button" className="btn" disabled={!canRedo} onClick={redo}>
-          Redo
-        </button>
-        <button type="button" className="btn" onClick={handleClear}>
-          Clear
-        </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={whispers.length === 0}
-          onClick={() => {
-            commitWhispers([]);
-            setStatus('');
-          }}
-        >
-          Clear whispers{whispers.length ? ` (${whispers.length})` : ''}
-        </button>
-        <button type="button" className="btn btn-primary" onClick={handleSolve}>
-          Solve
-        </button>
-        <button type="button" className="btn btn-primary" onClick={handleGenerate}>
-          Generate
-        </button>
-      </div>
+      <Toolbar
+        mode={mode}
+        onToggleMode={toggleMode}
+        canUndo={canUndo}
+        onUndo={undo}
+        canRedo={canRedo}
+        onRedo={redo}
+        onClear={handleClear}
+        whisperCount={whispers.length}
+        onClearWhispers={clearWhispers}
+        onSolve={handleSolve}
+        onGenerate={handleGenerate}
+      />
 
-      <div className="storage-actions">
-        <select
-          className="select"
-          value=""
-          disabled={savedNames.length === 0}
-          onChange={(e) => loadGrid(e.target.value)}
-        >
-          <option value="" disabled>
-            {savedNames.length ? 'Load saved…' : 'No saved grids'}
-          </option>
-          {savedNames.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-
-        {savingAs ? (
-          <>
-            <input
-              className="text-input"
-              list="saved-names"
-              value={saveName}
-              placeholder="Grid name"
-              autoFocus
-              onChange={(e) => setSaveName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') doSaveAs();
-                if (e.key === 'Escape') {
-                  setSavingAs(false);
-                  setSaveName('');
-                }
-              }}
-            />
-            <datalist id="saved-names">
-              {savedNames.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-            <button type="button" className="btn btn-primary" onClick={doSaveAs}>
-              Save
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setSavingAs(false);
-                setSaveName('');
-              }}
-            >
-              Cancel
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn btn-primary" onClick={handleSave}>
-              Save
-            </button>
-            <button type="button" className="btn" onClick={openSaveAs}>
-              Save as…
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={!currentName}
-              onClick={() => currentName && deleteSave(currentName)}
-            >
-              Delete
-            </button>
-            {currentName && <span className="current-name">Editing “{currentName}”</span>}
-          </>
-        )}
-      </div>
+      <StorageBar
+        savedNames={savedNames}
+        currentName={currentName}
+        savingAs={savingAs}
+        saveName={saveName}
+        onSaveNameChange={setSaveName}
+        onLoad={loadGrid}
+        onSave={handleSave}
+        onOpenSaveAs={openSaveAs}
+        onConfirmSaveAs={doSaveAs}
+        onCancelSaveAs={cancelSaveAs}
+        onDelete={deleteCurrent}
+      />
 
       {status && <p className="app-status">{status}</p>}
     </main>

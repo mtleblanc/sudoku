@@ -67,14 +67,7 @@ export class Solver {
     return this.solveRecursive(board, possibilities);
   }
 
-  // precondition: possibilities.size == board.size == this.size
-  private solveRecursive(board: Board, possibilities: Bitfield[]): SolveResult {
-    board = [...board];
-    this.recursionCount++;
-
-    if (this.recursionCount % 10000 === 0) {
-      this.progressCallback?.(this.recursionCount);
-    }
+  private fillForced(board: Board, possibilities: Bitfield[]) {
     let updated = true;
     while (updated) {
       updated = false;
@@ -83,18 +76,33 @@ export class Solver {
           const [firstChoice] = possibilities[idx]!;
           board[idx] = firstChoice!;
           if (!this.removeConflicts(idx, possibilities)) {
-            return invalid;
+            return true;
           }
           updated = true;
         }
       }
     }
+    return false;
+  }
+  // precondition: possibilities.size == board.size == this.size
+  //               p of possibilities has p.size >= 1
+  //
+  //               to maintain latter, possibilities are only pruned by removeConflicts
+  //               which returns false if any is emptied, must always check this and not
+  //               recurse if it happens
+  private solveRecursive(board: Board, possibilities: Bitfield[]): SolveResult {
+    board = [...board];
+    this.recursionCount++;
 
-    if (this.isFilled(board)) return unique(board);
+    if (this.recursionCount % 10000 === 0) {
+      this.progressCallback?.(this.recursionCount);
+    }
 
-    if (possibilities.some((v) => v.size === 0)) {
+    if (this.fillForced(board, possibilities)) {
       return invalid;
     }
+
+    if (this.isFilled(board)) return unique(board);
 
     // valid if i is a valid board index
     const cellWeight = (i: number) => {

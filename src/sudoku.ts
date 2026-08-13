@@ -27,36 +27,39 @@ export function testBoard(): Board {
 }
 
 export const indexToRowCol = (i: number): [number, number] => [Math.floor(i / 9), i % 9];
-export const rowColToIndex = (row: number, col: number): number => row * 9 + col;
-export const boxIndex = (row: number, col: number): number =>
-  Math.floor(row / 3) * 3 + Math.floor(col / 3);
+export const rowColToIndex = (r: number, c: number): number => r * 9 + c;
+export const boxIndex = (r: number, c: number): number =>
+  Math.floor(r / 3) * 3 + Math.floor(c / 3);
 
 // Return the set of board indices involved in a Sudoku rule violation
 // (a duplicate value within any row, column, or 3x3 box).
 export function findConflicts(board: Board): Set<number> {
   const conflicts = new Set<number>();
 
-  const groups: number[][] = [];
-  for (let i = 0; i < 27; i++) groups.push([]); // 9 rows, 9 cols, 9 boxes
+  const groups = Array.from({ length: 27 }, (): number[] => []);
 
   for (let i = 0; i < 81; i++) {
     const [r, c] = indexToRowCol(i);
-    groups[r]!.push(i); // rows 0-8
-    groups[9 + c]!.push(i); // cols 9-17
-    groups[18 + boxIndex(r, c)]!.push(i); // boxes 18-26
+    // rows 0-8
+    groups[r]!.push(i);
+    // cols 9-17
+    groups[9 + c]!.push(i);
+    // boxes 18-26
+    groups[18 + boxIndex(r, c)]!.push(i);
   }
 
   for (const group of groups) {
-    const seen = new Map<number, number>(); // value -> first index that held it
+    // value -> first index that held it
+    const seen = new Map<number, number>();
     for (const idx of group) {
       const val = board[idx]!;
       if (val === EMPTY) continue;
       const first = seen.get(val);
-      if (first !== undefined) {
+      if (first === undefined) {
+        seen.set(val, idx);
+      } else {
         conflicts.add(idx);
         conflicts.add(first);
-      } else {
-        seen.set(val, idx);
       }
     }
   }
@@ -110,9 +113,9 @@ export function generate(): { puzzle: Board; solution: Board } {
       puzzle[removeIdx] = EMPTY;
     }
   }
-  const solve = solver.solve(puzzle);
-  const solution = solve.kind === 'solved' ? solve.board : [];
-  console.log(solve);
+  const solved = solver.solve(puzzle);
+  const solution = solved.kind === 'solved' ? solved.board : [];
+  console.log(solved);
   console.log(puzzle);
   return { puzzle: puzzle, solution: solution };
 }

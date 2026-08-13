@@ -129,7 +129,7 @@ export default function SudokuGrid({
 
   const handleChange = (index: number, raw: string) => {
     // Keep only the last typed digit; ignore 0 and non-digits.
-    const digit = raw.replace(/[^1-9]/g, '').slice(-1);
+    const digit = raw.replace(/[^1-9]/gu, '').slice(-1);
     setCell(index, digit ? Number(digit) : 0);
   };
 

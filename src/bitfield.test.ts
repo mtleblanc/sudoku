@@ -12,7 +12,7 @@ describe('Bitfield construction', () => {
   });
 
   test('constructed from raw bits sets exactly those digits', () => {
-    const b = new Bitfield(0b000000101); // bits for digits 1 and 3
+    const b = new Bitfield(0b000000101);
     expect(b.has(1)).toBe(true);
     expect(b.has(3)).toBe(true);
     expect(b.has(2)).toBe(false);
@@ -23,7 +23,7 @@ describe('Bitfield construction', () => {
 
 describe('Bitfield membership', () => {
   test('has() is true for every set digit and false otherwise', () => {
-    const b = new Bitfield(0b111111111); // all nine digits
+    const b = new Bitfield(0b111111111);
     for (let v = 1; v <= 9; v++) expect(b.has(v)).toBe(true);
   });
 
@@ -31,7 +31,7 @@ describe('Bitfield membership', () => {
     const b = new Bitfield(0b111111111);
     expect(b.delete(5)).toBe(true);
     expect(b.has(5)).toBe(false);
-    expect(b.delete(5)).toBe(false); // deleting an absent digit reports false
+    expect(b.delete(5)).toBe(false);
     expect(b.size).toBe(8);
   });
 
@@ -45,12 +45,12 @@ describe('Bitfield membership', () => {
 
 describe('Bitfield iteration', () => {
   test('yields digits in ascending order', () => {
-    const b = new Bitfield(0b100010010); // digits 2, 5, 9
+    const b = new Bitfield(0b100010010);
     expect(toArray(b)).toEqual([2, 5, 9]);
   });
 
   test('iteration and has() agree for every digit', () => {
-    const b = new Bitfield(0b101011001); // arbitrary subset
+    const b = new Bitfield(0b101011001);
     const seen = new Set(toArray(b));
     for (let v = 1; v <= 9; v++) {
       expect(b.has(v)).toBe(seen.has(v));
