@@ -5,7 +5,13 @@ import { emptyBoard, testBoard, solvePuzzle, generate } from './sudoku';
 import { germanWhisper } from './constraints';
 import type { Board } from './sudoku';
 import type { Snapshot } from './storage';
-import { loadCurrent, saveCurrent, loadSaved, persistSaved, copySnapshot } from './storage';
+import {
+  loadCurrent,
+  saveCurrent,
+  loadSaved,
+  persistSaved,
+  copySnapshot,
+} from './storage';
 import './App.css';
 
 interface History {
@@ -14,9 +20,7 @@ interface History {
 }
 
 type HistoryAction =
-  | { type: 'commit'; snapshot: Snapshot }
-  | { type: 'undo' }
-  | { type: 'redo' };
+  { type: 'commit'; snapshot: Snapshot } | { type: 'undo' } | { type: 'redo' };
 
 function historyReducer(state: History, action: HistoryAction): History {
   switch (action.type) {
@@ -36,14 +40,10 @@ function historyReducer(state: History, action: HistoryAction): History {
 }
 
 export default function App() {
-  const [history, dispatch] = useReducer(
-    historyReducer,
-    null,
-    (): History => {
-      const current = loadCurrent() ?? { board: testBoard(), whispers: [] };
-      return { stack: [current], index: 0 };
-    },
-  );
+  const [history, dispatch] = useReducer(historyReducer, null, (): History => {
+    const current = loadCurrent() ?? { board: testBoard(), whispers: [] };
+    return { stack: [current], index: 0 };
+  });
   const [saved, setSaved] = useState<Record<string, Snapshot>>(loadSaved);
   const [currentName, setCurrentName] = useState<string | null>(null);
   const [mode, setMode] = useState<GridMode>('edit');
@@ -152,7 +152,10 @@ export default function App() {
   const doSaveAs = () => {
     const name = saveName.trim();
     if (!name) return;
-    if (saved[name] && !window.confirm(`A grid named "${name}" already exists. Overwrite it?`)) {
+    if (
+      saved[name] &&
+      !window.confirm(`A grid named "${name}" already exists. Overwrite it?`)
+    ) {
       return;
     }
     writeSave(name);

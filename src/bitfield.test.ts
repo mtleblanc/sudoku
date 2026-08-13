@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { Bitfield, BitfieldDomain } from './constraints';
+import { Bitfield } from './constraints';
 
 // Collect the digits a domain yields when iterated.
 const toArray = (d: Iterable<number>) => [...d];
@@ -18,15 +18,6 @@ describe('Bitfield construction', () => {
     expect(b.has(2)).toBe(false);
     expect(b.size).toBe(2);
     expect(toArray(b)).toEqual([1, 3]);
-  });
-
-  test('copy constructor produces an independent copy', () => {
-    const a = new Bitfield(0b000000111); // digits 1, 2, 3
-    const b = new Bitfield(a);
-    expect(toArray(b)).toEqual(toArray(a));
-    b.delete(1);
-    expect(b.has(1)).toBe(false);
-    expect(a.has(1)).toBe(true); // mutating the copy must not touch the original
   });
 });
 
@@ -74,14 +65,14 @@ describe('Bitfield iteration', () => {
 
 describe('BitfieldDomain factory', () => {
   test('fullDomain() contains every digit 1-9', () => {
-    const d = BitfieldDomain.fullDomain();
+    const d = Bitfield.full();
     expect(d.size).toBe(9);
     expect(toArray(d)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   test('singleDomain(v) contains exactly the digit v', () => {
     for (let v = 1; v <= 9; v++) {
-      const d = BitfieldDomain.singleDomain(v);
+      const d = Bitfield.single(v);
       expect(d.size).toBe(1);
       expect(d.has(v)).toBe(true);
       expect(toArray(d)).toEqual([v]);
@@ -89,8 +80,8 @@ describe('BitfieldDomain factory', () => {
   });
 
   test('clone() is an independent copy', () => {
-    const original = BitfieldDomain.fullDomain();
-    const copy = BitfieldDomain.clone(original);
+    const original = Bitfield.full();
+    const copy = original.clone();
     expect(toArray(copy)).toEqual(toArray(original));
     copy.delete(1);
     expect(original.has(1)).toBe(true);

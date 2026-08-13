@@ -68,7 +68,7 @@ const sudokuConstraints: Constraint[] = Array.from({ length: 9 }, (_, i) => [
   row(i),
   column(i),
   box(i),
-]).flat(2);
+]).flat();
 
 export function generate(): { puzzle: Board; solution: Board } {
   const puzzle = emptyBoard();

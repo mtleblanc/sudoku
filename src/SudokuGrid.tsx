@@ -212,7 +212,10 @@ export default function SudokuGrid({
           <polyline key={i} className="whisper-line" points={pointsFor(cells)} />
         ))}
         {drawnPath.length > 1 && (
-          <polyline className="whisper-line whisper-drawing" points={pointsFor(drawnPath)} />
+          <polyline
+            className="whisper-line whisper-drawing"
+            points={pointsFor(drawnPath)}
+          />
         )}
       </svg>
     </div>

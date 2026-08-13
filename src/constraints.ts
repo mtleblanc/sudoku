@@ -1,36 +1,10 @@
 import { EMPTY } from './sudoku';
 
-export interface Domain extends Iterable<number> {
-  has(v: number): boolean;
-  delete(v: number): boolean;
-  clear(): void;
-  size: number;
-}
-
-export const SetDomain = {
-  fullDomain(): Domain {
-    return new Set(Array.from({ length: 9 }, (_, i) => i + 1));
-  },
-
-  singleDomain(v: number): Domain {
-    return new Set([v]);
-  },
-
-  clone(d: Domain): Domain {
-    return new Set(d);
-  },
-};
-
-export class Bitfield implements Domain {
+export class Bitfield {
   private bits: number = 0;
 
-  constructor(other?: Bitfield | number) {
-    if (other && other instanceof Bitfield) this.bits = other.bits;
-    else if (other) this.bits = other;
-  }
-
-  bit(v: number): number {
-    return 1 << (v - 1);
+  constructor(bits: number = 0) {
+    this.bits = bits;
   }
 
   has(v: number) {
@@ -46,6 +20,22 @@ export class Bitfield implements Domain {
     const had = (this.bits & bit) !== 0;
     this.bits &= ~bit;
     return had;
+  }
+
+  union(o: Bitfield) {
+    return new Bitfield(this.bits | o.bits);
+  }
+
+  clone() {
+    return new Bitfield(this.bits);
+  }
+
+  static single(v: number) {
+    return new Bitfield(1 << (v - 1));
+  }
+
+  static full(max = 9) {
+    return new Bitfield((1 << max) - 1);
   }
 
   get size() {
@@ -66,28 +56,20 @@ export class Bitfield implements Domain {
       bits &= bits - 1;
     }
   }
-}
 
-export const BitfieldDomain = {
-  fullDomain(): Domain {
-    return new Bitfield((1 << 9) - 1);
-  },
-  singleDomain(v: number): Domain {
-    return new Bitfield(1 << (v - 1));
-  },
-  clone(d: Domain): Domain {
-    return new Bitfield(d as Bitfield);
-  },
-};
+  private bit(v: number): number {
+    return 1 << (v - 1);
+  }
+}
 
 export type Constraint = {
   cells: number[];
-  prune(domains: Domain[], index: number): boolean;
+  prune(domains: Bitfield[], index: number): boolean;
   check(grid: number[]): boolean;
   weight: number;
 };
 
-function pruneSudoku(domains: Domain[], index: number) {
+function pruneSudoku(domains: Bitfield[], index: number) {
   if (domains[index].size !== 1) return true;
   let changed = false;
   const [item] = domains[index];
@@ -95,6 +77,11 @@ function pruneSudoku(domains: Domain[], index: number) {
     if (i === index) return;
     changed = v.delete(item) || changed;
   });
+  if (domains.reduce((l, r) => l.union(r)).size < domains.length) {
+    // not enough digits to fill cells, wipeout one domain to trigger failure
+    domains[0].clear();
+    return true;
+  }
   return changed;
 }
 
@@ -114,52 +101,29 @@ export function sudokuConstraint(cells: number[]): Constraint {
   };
 }
 
-export function completeSudokuConstraint(cells: number[]): Constraint {
-  // not actually pruning, just do a check and if it fails empty a domain to trigger a failure later
-  function prune(domains: Domain[]) {
-    for (let i = 1; i <= 9; i++) {
-      if (domains.every((d) => !d.has(i))) {
-        domains[0].clear();
-        return true;
-      }
-    }
-    return false;
-  }
-  function check() {
-    return true;
-  }
-
-  return {
-    cells: cells,
-    prune: prune,
-    check: check,
-    weight: 1,
-  };
-}
-
-export function row(r: number): Constraint[] {
+export function row(r: number): Constraint {
   const cells = Array.from({ length: 9 }, (_, i) => i + r * 9);
-  return [sudokuConstraint(cells), completeSudokuConstraint(cells)];
+  return sudokuConstraint(cells);
 }
-export function column(c: number): Constraint[] {
+export function column(c: number): Constraint {
   const cells = Array.from({ length: 9 }, (_, i) => i * 9 + c);
-  return [sudokuConstraint(cells), completeSudokuConstraint(cells)];
+  return sudokuConstraint(cells);
 }
 
-export function box(b: number): Constraint[] {
+export function box(b: number): Constraint {
   const cells = [];
   const boxStart = Math.floor(b / 3) * 27 + (b % 3) * 3;
   for (let x = 0; x < 3; ++x)
     for (let y = 0; y < 3; ++y) {
       cells.push(boxStart + x + y * 9);
     }
-  return [sudokuConstraint(cells), completeSudokuConstraint(cells)];
+  return sudokuConstraint(cells);
 }
 
 export function germanWhisper(cells: number[]): Constraint {
   return {
     cells: cells,
-    prune(domains: Domain[], index: number) {
+    prune(domains: Bitfield[], index: number) {
       let changed = false;
       if (domains[index].size !== 1) return true;
       const [n] = domains[index];
