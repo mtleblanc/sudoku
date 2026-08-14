@@ -149,6 +149,14 @@ export default function App() {
     if (currentName) deleteSave(currentName);
   };
 
+  // Log the current puzzle as a paste-ready object literal for test fixtures.
+  const handleExport = () => {
+    console.log(
+      `{ board: ${JSON.stringify(board)}, whispers: ${JSON.stringify(whispers)} }`,
+    );
+    setStatus('Puzzle logged to console');
+  };
+
   return (
     <main className="app">
       <header className="app-header">
@@ -180,6 +188,7 @@ export default function App() {
         onClearWhispers={clearWhispers}
         onSolve={handleSolve}
         onGenerate={handleGenerate}
+        onExport={handleExport}
       />
 
       <StorageBar

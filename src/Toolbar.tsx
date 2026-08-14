@@ -12,6 +12,7 @@ interface ToolbarProps {
   onClearWhispers: () => void;
   onSolve: () => void;
   onGenerate: () => void;
+  onExport: () => void;
 }
 
 export default function Toolbar({
@@ -26,6 +27,7 @@ export default function Toolbar({
   onClearWhispers,
   onSolve,
   onGenerate,
+  onExport,
 }: ToolbarProps) {
   return (
     <div className="app-actions">
@@ -58,6 +60,9 @@ export default function Toolbar({
       </button>
       <button type="button" className="btn btn-primary" onClick={onGenerate}>
         Generate
+      </button>
+      <button type="button" className="btn" onClick={onExport}>
+        Export
       </button>
     </div>
   );

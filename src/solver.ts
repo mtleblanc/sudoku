@@ -84,6 +84,14 @@ export class Solver {
     }
     return false;
   }
+
+  // precondition: i is a valid board index
+  private cellWeight(i: number) {
+    return (
+      1 + this.constraintLookup[i]!.map((c) => c.c.weight).reduce((l, r) => l + r, 0)
+    );
+  }
+
   // precondition: possibilities.size == board.size == this.size
   //               p of possibilities has p.size >= 1
   //
@@ -104,16 +112,10 @@ export class Solver {
 
     if (this.isFilled(board)) return unique(board);
 
-    // valid if i is a valid board index
-    const cellWeight = (i: number) => {
-      return (
-        1 + this.constraintLookup[i]!.map((c) => c.c.weight).reduce((l, r) => l + r, 0)
-      );
-    };
-
     const mostRestrictedIndex = minIndex(possibilities, (p, i) =>
-      p.size > 1 ? p.size / cellWeight(i) : Infinity,
+      p.size > 1 ? p.size / this.cellWeight(i) : Infinity,
     );
+
     if (mostRestrictedIndex === -1) {
       // should not happen - board is not filled and no domain is empty. If every domain had size 1, board would have been filled by the update loop.
       // weights should be nonnegative, so the +1 in cellWeight should prevent division by 0
@@ -125,7 +127,9 @@ export class Solver {
       board[mostRestrictedIndex] = v;
       const nextPossibilities = possibilities.map((d) => d.clone());
       nextPossibilities[mostRestrictedIndex] = Bitfield.single(v);
-      this.removeConflicts(mostRestrictedIndex, nextPossibilities);
+      if (!this.removeConflicts(mostRestrictedIndex, nextPossibilities)) {
+        continue;
+      }
       const speculative = this.solveRecursive(board, nextPossibilities);
       switch (speculative.kind) {
         case 'solved':

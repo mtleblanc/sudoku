@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import { Solver } from './solver';
-import { row, column, box } from './constraints';
+import { row, column, box, germanWhisper } from './constraints';
 import type { Constraint } from './constraints';
 import { testBoard, emptyBoard, findConflicts } from './sudoku';
 
@@ -63,5 +63,37 @@ describe('Solver — classic sudoku', () => {
     const first = makeSolver().solve(puzzle);
     const second = makeSolver().solve(puzzle);
     expect(first).toEqual(second);
+  });
+
+  test('german whisper solves', () => {
+    const { board, whispers } = {
+      board: [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      ],
+      whispers: [
+        [0, 9, 19, 11, 2],
+        [10, 19],
+        [11, 21, 22, 14, 4],
+        [4, 3],
+        [13, 14],
+        [24, 15, 7, 17, 26],
+        [7, 16],
+        [20, 29, 30, 31, 32, 23],
+        [45, 36, 28, 38],
+        [38, 47],
+        [28, 37],
+        [39, 48, 58],
+        [60, 51, 43, 34],
+        [44, 52, 61, 70],
+        [71, 79, 69, 77, 67],
+        [46, 55, 64],
+        [72, 63, 55, 65, 74],
+        [74, 75],
+      ],
+    };
+    const solver = new Solver([...classicConstraints(), ...whispers.map(germanWhisper)]);
+    expect(solver.solve(board).kind).toBe('solved');
   });
 });
