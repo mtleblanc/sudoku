@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import SudokuGrid from './SudokuGrid';
-import type { GridMode } from './SudokuGrid';
-import Toolbar from './Toolbar';
+import ToolPanel from './ToolPanel';
+import ActionBar from './ActionBar';
 import StorageBar from './StorageBar';
 import { emptyBoard, testBoard, solvePuzzle, generate } from './sudoku';
-import { germanWhisper } from './constraints';
+import type { Tool } from './clues';
+import { clueToConstraint } from './clues';
 import type { Snapshot } from './storage';
 import {
   loadCurrent,
@@ -16,36 +17,33 @@ import {
 import { useHistory } from './useHistory';
 import './App.css';
 
+const HINTS: Record<Tool, string> = {
+  digit: 'Type digits 1–9. Use the arrow keys to move between cells.',
+  whisper: 'Drag across cells to draw a German whisper line.',
+  'kropki-white': 'Drag between two adjacent cells to place a white (consecutive) dot.',
+  'kropki-black': 'Drag between two adjacent cells to place a black (ratio 2) dot.',
+};
+
 export default function App() {
   const [saved, setSaved] = useState<Record<string, Snapshot>>(loadSaved);
   const [currentName, setCurrentName] = useState<string | null>(null);
-  const [mode, setMode] = useState<GridMode>('edit');
+  const [tool, setTool] = useState<Tool>('digit');
   const [status, setStatus] = useState('');
   const [savingAs, setSavingAs] = useState(false);
   const [saveName, setSaveName] = useState('');
 
-  const {
-    board,
-    whispers,
-    canUndo,
-    canRedo,
-    commit,
-    commitBoard,
-    commitWhispers,
-    addWhisper,
-    undo,
-    redo,
-  } = useHistory(
-    () => loadCurrent() ?? { board: testBoard(), whispers: [] },
-    () => setStatus(''),
-  );
+  const { board, clues, canUndo, canRedo, commit, commitBoard, addClue, undo, redo } =
+    useHistory(
+      () => loadCurrent() ?? { board: testBoard(), clues: [] },
+      () => setStatus(''),
+    );
 
   const savedNames = Object.keys(saved);
 
   // Autosave the current snapshot (only the current state, never the history).
   useEffect(() => {
-    saveCurrent({ board, whispers });
-  }, [board, whispers]);
+    saveCurrent({ board, clues });
+  }, [board, clues]);
 
   // Persist the named-saves map whenever it changes.
   useEffect(() => {
@@ -53,7 +51,7 @@ export default function App() {
   }, [saved]);
 
   const handleSolve = () => {
-    const result = solvePuzzle(board, whispers.map(germanWhisper));
+    const result = solvePuzzle(board, clues.map(clueToConstraint));
     switch (result.kind) {
       case 'solved':
         commitBoard(result.board);
@@ -68,21 +66,21 @@ export default function App() {
     }
   };
 
-  // A brand-new grid is no longer tied to the last-loaded save, so a reflexive
-  // Save can't silently overwrite it.
+  // Clear wipes both digits and constraints. A brand-new grid is no longer tied
+  // to the last-loaded save, so a reflexive Save can't silently overwrite it.
   const handleClear = () => {
-    commitBoard(emptyBoard());
+    commit({ board: emptyBoard(), clues: [] });
     setCurrentName(null);
     setStatus('');
   };
   const handleGenerate = () => {
-    commitBoard(generate().puzzle);
+    commit({ board: generate().puzzle, clues: [] });
     setCurrentName(null);
     setStatus('');
   };
 
   const writeSave = (name: string) => {
-    setSaved((prev) => ({ ...prev, [name]: copySnapshot({ board, whispers }) }));
+    setSaved((prev) => ({ ...prev, [name]: copySnapshot({ board, clues }) }));
     setCurrentName(name);
   };
 
@@ -136,11 +134,6 @@ export default function App() {
     setStatus(`Deleted "${name}"`);
   };
 
-  const toggleMode = () => setMode((m) => (m === 'whisper' ? 'edit' : 'whisper'));
-  const clearWhispers = () => {
-    commitWhispers([]);
-    setStatus('');
-  };
   const cancelSaveAs = () => {
     setSavingAs(false);
     setSaveName('');
@@ -151,9 +144,7 @@ export default function App() {
 
   // Log the current puzzle as a paste-ready object literal for test fixtures.
   const handleExport = () => {
-    console.log(
-      `{ board: ${JSON.stringify(board)}, whispers: ${JSON.stringify(whispers)} }`,
-    );
+    console.log(`{ board: ${JSON.stringify(board)}, clues: ${JSON.stringify(clues)} }`);
     setStatus('Puzzle logged to console');
   };
 
@@ -161,49 +152,48 @@ export default function App() {
     <main className="app">
       <header className="app-header">
         <h1>Sudoku</h1>
-        <p>
-          {mode === 'whisper'
-            ? 'Drag across cells to draw a German whisper. Each line is its own constraint.'
-            : 'Type digits 1–9. Use the arrow keys to move between cells.'}
-        </p>
+        <p>{HINTS[tool]}</p>
       </header>
 
-      <SudokuGrid
-        board={board}
-        onChange={commitBoard}
-        mode={mode}
-        whispers={whispers}
-        onAddWhisper={addWhisper}
-      />
+      <div className="play-area">
+        <SudokuGrid
+          board={board}
+          onChange={commitBoard}
+          tool={tool}
+          clues={clues}
+          onAddClue={addClue}
+        />
+        <ToolPanel
+          tool={tool}
+          onSelectTool={setTool}
+          canUndo={canUndo}
+          onUndo={undo}
+          canRedo={canRedo}
+          onRedo={redo}
+          onClear={handleClear}
+        />
+      </div>
 
-      <Toolbar
-        mode={mode}
-        onToggleMode={toggleMode}
-        canUndo={canUndo}
-        onUndo={undo}
-        canRedo={canRedo}
-        onRedo={redo}
-        onClear={handleClear}
-        whisperCount={whispers.length}
-        onClearWhispers={clearWhispers}
-        onSolve={handleSolve}
-        onGenerate={handleGenerate}
-        onExport={handleExport}
-      />
-
-      <StorageBar
-        savedNames={savedNames}
-        currentName={currentName}
-        savingAs={savingAs}
-        saveName={saveName}
-        onSaveNameChange={setSaveName}
-        onLoad={loadGrid}
-        onSave={handleSave}
-        onOpenSaveAs={openSaveAs}
-        onConfirmSaveAs={doSaveAs}
-        onCancelSaveAs={cancelSaveAs}
-        onDelete={deleteCurrent}
-      />
+      <div className="bottom-bar">
+        <ActionBar
+          onSolve={handleSolve}
+          onGenerate={handleGenerate}
+          onExport={handleExport}
+        />
+        <StorageBar
+          savedNames={savedNames}
+          currentName={currentName}
+          savingAs={savingAs}
+          saveName={saveName}
+          onSaveNameChange={setSaveName}
+          onLoad={loadGrid}
+          onSave={handleSave}
+          onOpenSaveAs={openSaveAs}
+          onConfirmSaveAs={doSaveAs}
+          onCancelSaveAs={cancelSaveAs}
+          onDelete={deleteCurrent}
+        />
+      </div>
 
       {status && <p className="app-status">{status}</p>}
     </main>

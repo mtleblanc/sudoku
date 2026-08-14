@@ -93,6 +93,10 @@ function checkSudoku(cells: number[]) {
   };
 }
 
+function checkTrivial(_cells: number[]) {
+  return true;
+}
+
 export function sudokuConstraint(cells: number[]): Constraint {
   return {
     cells: cells,
@@ -121,30 +125,88 @@ export function box(b: number): Constraint {
   return sudokuConstraint(cells);
 }
 
+function pruneWhisper(domains: Bitfield[], index: number) {
+  let changed = false;
+  if (domains[index]!.size !== 1) return true;
+  const [n] = domains[index]!;
+  if (index > 0) {
+    for (const v of domains[index - 1]!) {
+      if (Math.abs(v - n!) < 5) domains[index - 1]!.delete(v);
+      changed = true;
+    }
+  }
+  if (index + 1 < domains.length) {
+    for (const v of domains[index + 1]!) {
+      if (Math.abs(v - n!) < 5) domains[index + 1]!.delete(v);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export function germanWhisper(cells: number[]): Constraint {
   return {
     cells: cells,
-    prune(domains: Bitfield[], index: number) {
-      let changed = false;
-      if (domains[index]!.size !== 1) return true;
-      const [n] = domains[index]!;
-      if (index > 0) {
-        for (const v of domains[index - 1]!) {
-          if (Math.abs(v - n!) < 5) domains[index - 1]!.delete(v);
-          changed = true;
-        }
-      }
-      if (index + 1 < domains.length) {
-        for (const v of domains[index + 1]!) {
-          if (Math.abs(v - n!) < 5) domains[index + 1]!.delete(v);
-          changed = true;
-        }
-      }
-      return changed;
-    },
-    check(_grid: number[]) {
-      return true;
-    },
+    prune: pruneWhisper,
+    check: checkTrivial,
+    weight: 1,
+  };
+}
+
+function pruneWhiteKropki(domains: Bitfield[]) {
+  if (domains.length !== 2) throw new Error('Kropki constraint not on 2 cells');
+  const l = domains[0]!;
+  const r = domains[1]!;
+  let changed = false;
+  for (const v of l) {
+    if (!r.has(v - 1) && !r.has(v + 1)) {
+      changed = true;
+      l.delete(v);
+    }
+  }
+  for (const v of r) {
+    if (!l.has(v - 1) && !l.has(v + 1)) {
+      changed = true;
+      r.delete(v);
+    }
+  }
+  return changed;
+}
+
+function pruneBlackKropki(domains: Bitfield[]) {
+  if (domains.length !== 2) throw new Error('Kropki constraint not on 2 cells');
+  const l = domains[0]!;
+  const r = domains[1]!;
+  let changed = false;
+  for (const v of l) {
+    if (!r.has(v * 2) && !(v % 2 === 0 || r.has(v / 2))) {
+      changed = true;
+      l.delete(v);
+    }
+  }
+  for (const v of r) {
+    if (!l.has(v * 2) && !(v % 2 === 0 || l.has(v / 2))) {
+      changed = true;
+      r.delete(v);
+    }
+  }
+  return changed;
+}
+
+export function whiteKropki(cells: [number, number]): Constraint {
+  return {
+    cells: cells,
+    prune: pruneWhiteKropki,
+    check: checkTrivial,
+    weight: 1,
+  };
+}
+
+export function blackKropki(cells: [number, number]): Constraint {
+  return {
+    cells: cells,
+    prune: pruneBlackKropki,
+    check: checkTrivial,
     weight: 1,
   };
 }

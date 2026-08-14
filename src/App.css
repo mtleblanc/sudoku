@@ -84,10 +84,60 @@
   cursor: not-allowed;
 }
 
-.btn-active {
+.play-area {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.tool-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 10rem;
+}
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.tool-btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.7rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--grid-strong);
+  background: var(--cell-bg);
+  color: var(--cell-text);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.tool-btn:hover:not(.tool-active) {
+  background: var(--cell-hover);
+}
+
+.tool-active {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+
+.tool-panel-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.bottom-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  align-items: center;
 }
 
 .app-status {

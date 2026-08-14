@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from 'react';
+import { indexToRowCol, rowColToIndex } from './sudoku';
+import type { Clue, Tool } from './clues';
+
+// Fraction of each cell, per side, treated as a dead zone. A cell only joins the
+// path when the pointer crosses its central region, so clipping the corner of a
+// neighbour while dragging diagonally doesn't pick it up.
+const DEAD_ZONE = 0.22;
+
+function orthogonallyAdjacent(a: number, b: number): boolean {
+  const [ar, ac] = indexToRowCol(a);
+  const [br, bc] = indexToRowCol(b);
+  const dr = Math.abs(ar - br);
+  const dc = Math.abs(ac - bc);
+  return (dr === 1 && dc === 0) || (dr === 0 && dc === 1);
+}
+
+export interface ClueDrawing {
+  gridRef: React.RefObject<HTMLDivElement | null>;
+  drawnPath: number[];
+  onPointerDown: (e: React.PointerEvent) => void;
+  onPointerMove: (e: React.PointerEvent) => void;
+}
+
+// Pointer-drag placement of variant clues over the grid. A whisper is the whole
+// drag path; a kropki dot is the start cell plus the first orthogonally-adjacent
+// cell the drag enters. In 'digit' mode it does nothing.
+export function useClueDrawing(tool: Tool, onAddClue: (clue: Clue) => void): ClueDrawing {
+  const gridRef = useRef<HTMLDivElement | null>(null);
+
+  // Drawing state lives in refs (so the window pointerup handler always sees the
+  // latest values) with a mirror in state for live rendering of the line.
+  const drawingRef = useRef(false);
+  const pathRef = useRef<number[]>([]);
+  const [drawnPath, setDrawnPath] = useState<number[]>([]);
+  const onAddClueRef = useRef(onAddClue);
+  onAddClueRef.current = onAddClue;
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
+
+  useEffect(() => {
+    // Reset any in-progress drawing whenever we leave a placement tool.
+    if (tool === 'digit') {
+      drawingRef.current = false;
+      pathRef.current = [];
+      setDrawnPath([]);
+      return;
+    }
+    const finish = () => {
+      if (!drawingRef.current) return;
+      drawingRef.current = false;
+      const path = pathRef.current;
+      pathRef.current = [];
+      setDrawnPath([]);
+      const active = toolRef.current;
+      if (active === 'whisper') {
+        if (path.length >= 2) onAddClueRef.current({ type: 'whisper', cells: path });
+      } else if (active === 'kropki-white' || active === 'kropki-black') {
+        const a = path[0];
+        const b = path.find(
+          (c, i) => i > 0 && a !== undefined && orthogonallyAdjacent(a, c),
+        );
+        if (a !== undefined && b !== undefined) {
+          onAddClueRef.current({ type: active, cells: [a, b] });
+        }
+      }
+    };
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    return () => {
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+    };
+  }, [tool]);
+
+  // Cell under the pointer, or null if outside the grid or within a cell's dead
+  // zone (near its edges/corners).
+  const cellAt = (clientX: number, clientY: number): number | null => {
+    const el = gridRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const fx = ((clientX - rect.left) / rect.width) * 9;
+    const fy = ((clientY - rect.top) / rect.height) * 9;
+    if (fx < 0 || fx >= 9 || fy < 0 || fy >= 9) return null;
+    const col = Math.floor(fx);
+    const row = Math.floor(fy);
+    const withinX = fx - col;
+    const withinY = fy - row;
+    if (
+      withinX < DEAD_ZONE ||
+      withinX > 1 - DEAD_ZONE ||
+      withinY < DEAD_ZONE ||
+      withinY > 1 - DEAD_ZONE
+    ) {
+      return null;
+    }
+    return rowColToIndex(row, col);
+  };
+
+  const pushCell = (index: number) => {
+    const path = pathRef.current;
+    if (path[path.length - 1] === index) return; // already the current cell
+    pathRef.current = [...path, index];
+    setDrawnPath(pathRef.current);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    drawingRef.current = true;
+    const index = cellAt(e.clientX, e.clientY);
+    pathRef.current = index === null ? [] : [index];
+    setDrawnPath(pathRef.current);
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!drawingRef.current) return;
+    const index = cellAt(e.clientX, e.clientY);
+    if (index !== null) pushCell(index);
+  };
+
+  return { gridRef, drawnPath, onPointerDown, onPointerMove };
+}

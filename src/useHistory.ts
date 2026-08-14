@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import type { Board } from './sudoku';
+import type { Clue } from './clues';
 import type { Snapshot } from './storage';
 
 interface History {
@@ -29,13 +30,13 @@ function historyReducer(state: History, action: HistoryAction): History {
 
 export interface HistoryControls {
   board: Board;
-  whispers: number[][];
+  clues: Clue[];
   canUndo: boolean;
   canRedo: boolean;
   commit: (snapshot: Snapshot) => void;
   commitBoard: (board: Board) => void;
-  commitWhispers: (whispers: number[][]) => void;
-  addWhisper: (path: number[]) => void;
+  commitClues: (clues: Clue[]) => void;
+  addClue: (clue: Clue) => void;
   undo: () => void;
   redo: () => void;
 }
@@ -57,12 +58,12 @@ export function useHistory(
 
   const current = history.stack[history.index]!; // index is always a valid position
   const board = current.board;
-  const whispers = current.whispers;
+  const clues = current.clues;
 
   const commit = (snapshot: Snapshot) => dispatch({ type: 'commit', snapshot });
-  const commitBoard = (next: Board) => commit({ board: next, whispers });
-  const commitWhispers = (next: number[][]) => commit({ board, whispers: next });
-  const addWhisper = (path: number[]) => commitWhispers([...whispers, path]);
+  const commitBoard = (next: Board) => commit({ board: next, clues });
+  const commitClues = (next: Clue[]) => commit({ board, clues: next });
+  const addClue = (clue: Clue) => commitClues([...clues, clue]);
   const undo = () => {
     dispatch({ type: 'undo' });
     onNavigateRef.current?.();
@@ -93,13 +94,13 @@ export function useHistory(
 
   return {
     board,
-    whispers,
+    clues,
     canUndo: history.index > 0,
     canRedo: history.index < history.stack.length - 1,
     commit,
     commitBoard,
-    commitWhispers,
-    addWhisper,
+    commitClues,
+    addClue,
     undo,
     redo,
   };

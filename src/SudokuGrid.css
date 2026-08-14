@@ -15,7 +15,7 @@
   pointer-events: none;
 }
 
-.whisper-overlay {
+.clue-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -36,6 +36,18 @@
 
 .whisper-line.whisper-drawing {
   opacity: 0.5;
+}
+
+/* Kropki dots sit on the shared edge between two adjacent cells. */
+.kropki {
+  stroke: #0f172a;
+  stroke-width: 0.03;
+}
+.kropki.kropki-white {
+  fill: #ffffff;
+}
+.kropki.kropki-black {
+  fill: #0f172a;
 }
 
 .sudoku-grid {
