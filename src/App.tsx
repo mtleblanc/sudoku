@@ -58,7 +58,8 @@ export default function App() {
         setStatus('Solved');
         break;
       case 'ambiguous':
-        setStatus('Multiple solutions — puzzle is ambiguous');
+        setStatus('Multiple solutions — filled partially');
+        commitBoard(result.board);
         break;
       case 'invalid':
         setStatus('No solution with these constraints');

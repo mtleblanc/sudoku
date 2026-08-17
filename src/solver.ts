@@ -1,17 +1,16 @@
 import type { Board, Cell } from './sudoku';
 import type { Constraint } from './constraints';
 import { Bitfield } from './constraints';
-import { minIndex } from './util';
+import { assertNever, minIndex } from './util';
 
 export type SolveResult =
-  { kind: 'solved'; board: Board } | { kind: 'invalid' } | { kind: 'ambiguous' };
+  | { kind: 'solved'; board: Board }
+  | { kind: 'ambiguous'; board: Board }
+  | { kind: 'invalid' };
 
-function unique(board: Board): SolveResult {
-  return { kind: 'solved', board: board };
-}
-
+const unique = (board: Board): SolveResult => ({ kind: 'solved', board: board });
+const ambiguous = (board: Board): SolveResult => ({ kind: 'ambiguous', board: board });
 const invalid: SolveResult = { kind: 'invalid' };
-const ambiguous: SolveResult = { kind: 'ambiguous' };
 
 export type ProgressCallback = (n: number) => void;
 type CellConstraints = { c: Constraint; i: number }[];
@@ -64,7 +63,7 @@ export class Solver {
         return invalid;
       }
     }
-    return this.solveRecursive(board, possibilities);
+    return this.fillAmbiguous(board, possibilities);
   }
 
   private fillForced(board: Board, possibilities: Bitfield[]) {
@@ -92,35 +91,35 @@ export class Solver {
     );
   }
 
+  private intersect(board1: Board, board2: Board) {
+    if (board1.length !== board2.length)
+      throw new Error('Intersecting boards of different sizes');
+    return board1.map((v, i) => (v === board2[i] ? v : 0));
+  }
+
   // precondition: possibilities.size == board.size == this.size
   //               p of possibilities has p.size >= 1
   //
   //               to maintain latter, possibilities are only pruned by removeConflicts
   //               which returns false if any is emptied, must always check this and not
   //               recurse if it happens
-  private solveRecursive(board: Board, possibilities: Bitfield[]): SolveResult {
+  private solveRecursive(
+    board: Board,
+    possibilities: Bitfield[],
+    checkForAmbiguous: boolean = true,
+  ): SolveResult {
     board = [...board];
-    this.recursionCount++;
-
-    if (this.recursionCount % 10000 === 0) {
-      this.progressCallback?.(this.recursionCount);
-    }
-
-    if (this.fillForced(board, possibilities)) {
-      return invalid;
-    }
-
+    if (++this.recursionCount % 10000 === 0) this.progressCallback?.(this.recursionCount);
+    if (this.fillForced(board, possibilities)) return invalid;
     if (this.isFilled(board)) return unique(board);
 
     const mostRestrictedIndex = minIndex(possibilities, (p, i) =>
       p.size > 1 ? p.size / this.cellWeight(i) : Infinity,
     );
+    // should have valid index - board is not filled and no domain is empty. If every domain had size 1, board would have been filled by the update loop.
+    // weights should be nonnegative, so the +1 in cellWeight should prevent division by 0
+    if (mostRestrictedIndex === -1) throw new Error('Logic error');
 
-    if (mostRestrictedIndex === -1) {
-      // should not happen - board is not filled and no domain is empty. If every domain had size 1, board would have been filled by the update loop.
-      // weights should be nonnegative, so the +1 in cellWeight should prevent division by 0
-      throw new Error('Logic error');
-    }
     let solved;
     // minIndex returns -1 or a valid index, and -1 is checked above
     for (const v of possibilities[mostRestrictedIndex]!) {
@@ -130,19 +129,63 @@ export class Solver {
       if (!this.removeConflicts(mostRestrictedIndex, nextPossibilities)) {
         continue;
       }
-      const speculative = this.solveRecursive(board, nextPossibilities);
+      const speculative = this.solveRecursive(
+        board,
+        nextPossibilities,
+        checkForAmbiguous,
+      );
       switch (speculative.kind) {
         case 'solved':
-          if (solved) return ambiguous;
+          if (!checkForAmbiguous) return speculative;
+          if (solved) return ambiguous(this.intersect(solved, speculative.board));
           solved = speculative.board;
           break;
         case 'invalid':
           break;
         case 'ambiguous':
-          return ambiguous;
+          return speculative;
+        default:
+          assertNever(speculative);
       }
     }
     return solved ? unique(solved) : invalid;
+  }
+
+  private fillAmbiguous(board: Board, possibilities: Bitfield[]): SolveResult {
+    board = [...board];
+    if (this.fillForced(board, possibilities)) return invalid;
+    const res = this.solveRecursive(board, possibilities, true);
+    if (res.kind !== 'ambiguous') return res;
+    const possiblyForced = res.board;
+    for (;;) {
+      const mostRestrictedIndex = minIndex(possibilities, (p, i) =>
+        board[i] === 0 && possiblyForced[i] !== 0
+          ? p.size / this.cellWeight(i)
+          : Infinity,
+      );
+      if (mostRestrictedIndex === -1) return ambiguous(board);
+      const curPossibilities = possibilities[mostRestrictedIndex]!;
+      for (const v of curPossibilities) {
+        board[mostRestrictedIndex] = v;
+        const nextPossibilities = possibilities.map((d) => d.clone());
+        nextPossibilities[mostRestrictedIndex] = Bitfield.single(v);
+        if (
+          !this.removeConflicts(mostRestrictedIndex, nextPossibilities) ||
+          this.solveRecursive(board, nextPossibilities, false).kind === 'invalid'
+        ) {
+          curPossibilities.delete(v);
+        }
+      }
+      if (curPossibilities.size > 1) {
+        possiblyForced[mostRestrictedIndex] = 0;
+        board[mostRestrictedIndex] = 0;
+      } else {
+        // don't need to check size === 1 or this.fillForced return value since earlier solveRecursives would have returned invalid and returned/pruned
+        const [v] = curPossibilities;
+        board[mostRestrictedIndex] = v!;
+        this.fillForced(board, possibilities);
+      }
+    }
   }
 
   private isFilled(board: Board) {

@@ -7,3 +7,7 @@ export function minIndex<T>(arr: T[], f: (t: T, i: number) => number) {
     [-1, Infinity],
   )[0];
 }
+
+export function assertNever(n: never): never {
+  throw new Error(`Unexpected value ${String(n)}`);
+}
