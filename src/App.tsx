@@ -23,6 +23,7 @@ const HINTS: Record<Tool, string> = {
   whisper: 'Drag across cells to draw a German whisper line.',
   'kropki-white': 'Drag between two adjacent cells to place a white (consecutive) dot.',
   'kropki-black': 'Drag between two adjacent cells to place a black (ratio 2) dot.',
+  arrow: 'Drag from the sum circle out along the arrow shaft.',
   'non-sudoku': 'Click cells to exclude them from the classic row/column/box rules.',
 };
 

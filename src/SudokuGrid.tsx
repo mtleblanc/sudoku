@@ -148,10 +148,41 @@ export default function SudokuGrid({
         preserveAspectRatio="none"
         aria-hidden="true"
       >
+        <defs>
+          <marker
+            id="arrowhead"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerUnits="userSpaceOnUse"
+            markerWidth="0.4"
+            markerHeight="0.4"
+            orient="auto"
+          >
+            <path className="arrow-head" d="M0,1 L9,5 L0,9 z" />
+          </marker>
+        </defs>
         {clues.map((clue, i) => {
           if (clue.type === 'whisper') {
             return (
               <polyline key={i} className="whisper-line" points={pointsFor(clue.cells)} />
+            );
+          }
+          if (clue.type === 'arrow') {
+            const bulb = clue.cells[0];
+            if (bulb === undefined) return null;
+            const [br, bc] = indexToRowCol(bulb);
+            return (
+              <g key={i}>
+                {clue.cells.length > 1 && (
+                  <polyline
+                    className="arrow-shaft"
+                    points={pointsFor(clue.cells)}
+                    markerEnd="url(#arrowhead)"
+                  />
+                )}
+                <circle className="arrow-bulb" cx={bc + 0.5} cy={br + 0.5} r={0.38} />
+              </g>
             );
           }
           const a = clue.cells[0];
@@ -169,7 +200,7 @@ export default function SudokuGrid({
             />
           );
         })}
-        {tool === 'whisper' && drawnPath.length > 1 && (
+        {(tool === 'whisper' || tool === 'arrow') && drawnPath.length > 1 && (
           <polyline
             className="whisper-line whisper-drawing"
             points={pointsFor(drawnPath)}

@@ -66,6 +66,24 @@
   fill: #0f172a;
 }
 
+/* Arrows: a bulb circle around the sum cell + a shaft with an arrowhead. */
+.arrow-shaft {
+  fill: none;
+  stroke: var(--arrow-color);
+  stroke-width: 0.06;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.arrow-bulb {
+  fill: none;
+  stroke: var(--arrow-color);
+  stroke-width: 0.06;
+}
+.arrow-head {
+  fill: var(--arrow-color);
+  stroke: none;
+}
+
 .sudoku-grid {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
@@ -146,6 +164,7 @@
   --non-sudoku-bg: #ede9fe;
   --non-sudoku-hover: #ddd6fe;
   --non-sudoku-text: #6d28d9;
+  --arrow-color: #64748b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -162,5 +181,6 @@
     --non-sudoku-bg: #4c1d95;
     --non-sudoku-hover: #5b21b6;
     --non-sudoku-text: #ddd6fe;
+    --arrow-color: #94a3b8;
   }
 }

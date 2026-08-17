@@ -7,17 +7,23 @@ import {
   germanWhisper,
   whiteKropki,
   blackKropki,
+  arrowConstraint,
 } from './constraints';
 
 // Variant clue types the UI can place. Classic row/col/box rules are implicit.
-export type ClueType = 'whisper' | 'kropki-white' | 'kropki-black';
+export type ClueType = 'whisper' | 'kropki-white' | 'kropki-black' | 'arrow';
 
 // The active grid tool: digit entry, marking non-sudoku cells, or placing a clue.
 export type Tool = 'digit' | 'non-sudoku' | ClueType;
 
 // Tools placed by dragging a path across the grid (vs click/type tools).
 export function isDragTool(tool: Tool): boolean {
-  return tool === 'whisper' || tool === 'kropki-white' || tool === 'kropki-black';
+  return (
+    tool === 'whisper' ||
+    tool === 'kropki-white' ||
+    tool === 'kropki-black' ||
+    tool === 'arrow'
+  );
 }
 
 export interface Clue {
@@ -25,7 +31,12 @@ export interface Clue {
   cells: number[]; // whisper: an ordered path; kropki: exactly two adjacent cells
 }
 
-export const CLUE_TYPES: ClueType[] = ['whisper', 'kropki-white', 'kropki-black'];
+export const CLUE_TYPES: ClueType[] = [
+  'whisper',
+  'kropki-white',
+  'kropki-black',
+  'arrow',
+];
 
 // Map a placed clue to the solver constraint the user implemented.
 export function clueToConstraint(clue: Clue): Constraint {
@@ -36,6 +47,8 @@ export function clueToConstraint(clue: Clue): Constraint {
       return whiteKropki([clue.cells[0]!, clue.cells[1]!]);
     case 'kropki-black':
       return blackKropki([clue.cells[0]!, clue.cells[1]!]);
+    case 'arrow':
+      return arrowConstraint(clue.cells);
   }
 }
 

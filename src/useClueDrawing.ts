@@ -54,8 +54,9 @@ export function useClueDrawing(tool: Tool, onAddClue: (clue: Clue) => void): Clu
       pathRef.current = [];
       setDrawnPath([]);
       const active = toolRef.current;
-      if (active === 'whisper') {
-        if (path.length >= 2) onAddClueRef.current({ type: 'whisper', cells: path });
+      if (active === 'whisper' || active === 'arrow') {
+        // whisper: the whole path; arrow: cells[0] is the sum, the rest the shaft.
+        if (path.length >= 2) onAddClueRef.current({ type: active, cells: path });
       } else if (active === 'kropki-white' || active === 'kropki-black') {
         const a = path[0];
         const b = path.find(

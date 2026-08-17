@@ -210,3 +210,30 @@ export function blackKropki(cells: [number, number]): Constraint {
     weight: 1,
   };
 }
+
+// completely crude right now, just check if fully filled
+function pruneArrow(domains: Bitfield[]) {
+  if (domains.length < 2)
+    throw new Error(
+      'Arrow constraint must have at least one arrow cell in addition to circle',
+    );
+  if (domains.some((d) => d.size > 1)) return false;
+  const firsts = domains.map((d) => {
+    const [v] = d;
+    return v!;
+  });
+  if (firsts[0]! * 2 !== firsts.reduce((l, r) => l + r)) {
+    domains[0]!.clear();
+    return true;
+  }
+  return false;
+}
+
+export function arrowConstraint(cells: number[]): Constraint {
+  return {
+    cells: cells,
+    prune: pruneArrow,
+    check: checkTrivial,
+    weight: 1,
+  };
+}
