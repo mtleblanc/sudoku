@@ -15,6 +15,22 @@
   pointer-events: none;
 }
 
+.grid-wrap.block-mode {
+  cursor: pointer;
+}
+.grid-wrap.block-mode .sudoku-cell {
+  cursor: pointer;
+}
+
+/* Cells excluded from the classic row/col/box rules. */
+.sudoku-cell.non-sudoku {
+  background: var(--non-sudoku-bg);
+  color: var(--non-sudoku-text);
+}
+.sudoku-cell.non-sudoku:hover {
+  background: var(--non-sudoku-hover);
+}
+
 .clue-overlay {
   position: absolute;
   inset: 0;
@@ -127,6 +143,9 @@
   --accent: #2563eb;
   --conflict-bg: #fee2e2;
   --conflict-text: #b91c1c;
+  --non-sudoku-bg: #ede9fe;
+  --non-sudoku-hover: #ddd6fe;
+  --non-sudoku-text: #6d28d9;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -140,5 +159,8 @@
     --accent: #60a5fa;
     --conflict-bg: #7f1d1d;
     --conflict-text: #fecaca;
+    --non-sudoku-bg: #4c1d95;
+    --non-sudoku-hover: #5b21b6;
+    --non-sudoku-text: #ddd6fe;
   }
 }

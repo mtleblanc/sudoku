@@ -31,12 +31,14 @@ function historyReducer(state: History, action: HistoryAction): History {
 export interface HistoryControls {
   board: Board;
   clues: Clue[];
+  nonSudoku: number[];
   canUndo: boolean;
   canRedo: boolean;
   commit: (snapshot: Snapshot) => void;
   commitBoard: (board: Board) => void;
   commitClues: (clues: Clue[]) => void;
   addClue: (clue: Clue) => void;
+  toggleNonSudoku: (index: number) => void;
   undo: () => void;
   redo: () => void;
 }
@@ -59,11 +61,20 @@ export function useHistory(
   const current = history.stack[history.index]!; // index is always a valid position
   const board = current.board;
   const clues = current.clues;
+  const nonSudoku = current.nonSudoku;
 
   const commit = (snapshot: Snapshot) => dispatch({ type: 'commit', snapshot });
-  const commitBoard = (next: Board) => commit({ board: next, clues });
-  const commitClues = (next: Clue[]) => commit({ board, clues: next });
+  const commitBoard = (next: Board) => commit({ board: next, clues, nonSudoku });
+  const commitClues = (next: Clue[]) => commit({ board, clues: next, nonSudoku });
   const addClue = (clue: Clue) => commitClues([...clues, clue]);
+  const toggleNonSudoku = (index: number) =>
+    commit({
+      board,
+      clues,
+      nonSudoku: nonSudoku.includes(index)
+        ? nonSudoku.filter((c) => c !== index)
+        : [...nonSudoku, index],
+    });
   const undo = () => {
     dispatch({ type: 'undo' });
     onNavigateRef.current?.();
@@ -95,12 +106,14 @@ export function useHistory(
   return {
     board,
     clues,
+    nonSudoku,
     canUndo: history.index > 0,
     canRedo: history.index < history.stack.length - 1,
     commit,
     commitBoard,
     commitClues,
     addClue,
+    toggleNonSudoku,
     undo,
     redo,
   };

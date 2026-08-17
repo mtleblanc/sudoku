@@ -6,6 +6,7 @@ import { CLUE_TYPES } from './clues';
 export interface Snapshot {
   board: Board;
   clues: Clue[];
+  nonSudoku: number[]; // cells excluded from the classic row/col/box rules
 }
 
 const CURRENT_KEY = 'sudoku:current';
@@ -33,7 +34,8 @@ function isSnapshot(v: unknown): v is Snapshot {
     s['board'].length === 81 &&
     s['board'].every((n) => typeof n === 'number') &&
     Array.isArray(s['clues']) &&
-    s['clues'].every(isClue)
+    s['clues'].every(isClue) &&
+    isNumberArray(s['nonSudoku'])
   );
 }
 
@@ -47,6 +49,7 @@ function normalize(parsed: unknown): Snapshot | null {
       .filter(isNumberArray)
       .map((cells): Clue => ({ type: 'whisper', cells }));
   }
+  if (!('nonSudoku' in o)) o['nonSudoku'] = [];
   return isSnapshot(o) ? o : null;
 }
 
@@ -55,6 +58,7 @@ function copy(s: Snapshot): Snapshot {
   return {
     board: [...s.board],
     clues: s.clues.map((c) => ({ type: c.type, cells: [...c.cells] })),
+    nonSudoku: [...s.nonSudoku],
   };
 }
 

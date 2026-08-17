@@ -3,9 +3,10 @@ import SudokuGrid from './SudokuGrid';
 import ToolPanel from './ToolPanel';
 import ActionBar from './ActionBar';
 import StorageBar from './StorageBar';
-import { emptyBoard, testBoard, solvePuzzle, generate } from './sudoku';
+import { emptyBoard, testBoard, generate } from './sudoku';
+import { Solver } from './solver';
 import type { Tool } from './clues';
-import { clueToConstraint } from './clues';
+import { buildConstraints } from './clues';
 import type { Snapshot } from './storage';
 import {
   loadCurrent,
@@ -22,6 +23,7 @@ const HINTS: Record<Tool, string> = {
   whisper: 'Drag across cells to draw a German whisper line.',
   'kropki-white': 'Drag between two adjacent cells to place a white (consecutive) dot.',
   'kropki-black': 'Drag between two adjacent cells to place a black (ratio 2) dot.',
+  'non-sudoku': 'Click cells to exclude them from the classic row/column/box rules.',
 };
 
 export default function App() {
@@ -32,18 +34,29 @@ export default function App() {
   const [savingAs, setSavingAs] = useState(false);
   const [saveName, setSaveName] = useState('');
 
-  const { board, clues, canUndo, canRedo, commit, commitBoard, addClue, undo, redo } =
-    useHistory(
-      () => loadCurrent() ?? { board: testBoard(), clues: [] },
-      () => setStatus(''),
-    );
+  const {
+    board,
+    clues,
+    nonSudoku,
+    canUndo,
+    canRedo,
+    commit,
+    commitBoard,
+    addClue,
+    toggleNonSudoku,
+    undo,
+    redo,
+  } = useHistory(
+    () => loadCurrent() ?? { board: testBoard(), clues: [], nonSudoku: [] },
+    () => setStatus(''),
+  );
 
   const savedNames = Object.keys(saved);
 
   // Autosave the current snapshot (only the current state, never the history).
   useEffect(() => {
-    saveCurrent({ board, clues });
-  }, [board, clues]);
+    saveCurrent({ board, clues, nonSudoku });
+  }, [board, clues, nonSudoku]);
 
   // Persist the named-saves map whenever it changes.
   useEffect(() => {
@@ -51,7 +64,7 @@ export default function App() {
   }, [saved]);
 
   const handleSolve = () => {
-    const result = solvePuzzle(board, clues.map(clueToConstraint));
+    const result = new Solver(buildConstraints(clues, nonSudoku)).solve(board);
     switch (result.kind) {
       case 'solved':
         commitBoard(result.board);
@@ -70,18 +83,18 @@ export default function App() {
   // Clear wipes both digits and constraints. A brand-new grid is no longer tied
   // to the last-loaded save, so a reflexive Save can't silently overwrite it.
   const handleClear = () => {
-    commit({ board: emptyBoard(), clues: [] });
+    commit({ board: emptyBoard(), clues: [], nonSudoku: [] });
     setCurrentName(null);
     setStatus('');
   };
   const handleGenerate = () => {
-    commit({ board: generate().puzzle, clues: [] });
+    commit({ board: generate().puzzle, clues: [], nonSudoku: [] });
     setCurrentName(null);
     setStatus('');
   };
 
   const writeSave = (name: string) => {
-    setSaved((prev) => ({ ...prev, [name]: copySnapshot({ board, clues }) }));
+    setSaved((prev) => ({ ...prev, [name]: copySnapshot({ board, clues, nonSudoku }) }));
     setCurrentName(name);
   };
 
@@ -145,7 +158,9 @@ export default function App() {
 
   // Log the current puzzle as a paste-ready object literal for test fixtures.
   const handleExport = () => {
-    console.log(`{ board: ${JSON.stringify(board)}, clues: ${JSON.stringify(clues)} }`);
+    console.log(
+      `{ board: ${JSON.stringify(board)}, clues: ${JSON.stringify(clues)}, nonSudoku: ${JSON.stringify(nonSudoku)} }`,
+    );
     setStatus('Puzzle logged to console');
   };
 
@@ -163,6 +178,8 @@ export default function App() {
           tool={tool}
           clues={clues}
           onAddClue={addClue}
+          nonSudoku={nonSudoku}
+          onToggleNonSudoku={toggleNonSudoku}
         />
         <ToolPanel
           tool={tool}

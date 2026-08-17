@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { indexToRowCol, rowColToIndex } from './sudoku';
 import type { Clue, Tool } from './clues';
+import { isDragTool } from './clues';
 
 // Fraction of each cell, per side, treated as a dead zone. A cell only joins the
 // path when the pointer crosses its central region, so clipping the corner of a
@@ -39,8 +40,8 @@ export function useClueDrawing(tool: Tool, onAddClue: (clue: Clue) => void): Clu
   toolRef.current = tool;
 
   useEffect(() => {
-    // Reset any in-progress drawing whenever we leave a placement tool.
-    if (tool === 'digit') {
+    // Reset any in-progress drawing whenever the active tool isn't a drag tool.
+    if (!isDragTool(tool)) {
       drawingRef.current = false;
       pathRef.current = [];
       setDrawnPath([]);

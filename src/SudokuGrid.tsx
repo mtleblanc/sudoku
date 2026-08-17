@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import type { Board } from './sudoku';
 import { findConflicts, indexToRowCol, rowColToIndex } from './sudoku';
 import type { Clue, Tool } from './clues';
+import { isDragTool } from './clues';
 import { useClueDrawing } from './useClueDrawing';
 import './SudokuGrid.css';
 
@@ -11,6 +12,8 @@ interface SudokuGridProps {
   tool: Tool;
   clues: Clue[];
   onAddClue: (clue: Clue) => void;
+  nonSudoku: number[];
+  onToggleNonSudoku: (index: number) => void;
 }
 
 // Cell index -> "x,y" at the cell centre, in the SVG's 9x9 coordinate space.
@@ -29,15 +32,18 @@ export default function SudokuGrid({
   tool,
   clues,
   onAddClue,
+  nonSudoku,
+  onToggleNonSudoku,
 }: SudokuGridProps) {
   const conflicts = useMemo(() => findConflicts(board), [board]);
+  const blocked = useMemo(() => new Set(nonSudoku), [nonSudoku]);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const { gridRef, drawnPath, onPointerDown, onPointerMove } = useClueDrawing(
     tool,
     onAddClue,
   );
 
-  const drawing = tool !== 'digit';
+  const drag = isDragTool(tool);
 
   const setCell = (index: number, value: number) => {
     const next = board.slice();
@@ -86,14 +92,18 @@ export default function SudokuGrid({
   };
 
   return (
-    <div className={`grid-wrap${drawing ? ' drawing-mode' : ''}`}>
+    <div
+      className={`grid-wrap${drag ? ' drawing-mode' : ''}${
+        tool === 'non-sudoku' ? ' block-mode' : ''
+      }`}
+    >
       <div
         className="sudoku-grid"
         role="grid"
         aria-label="Sudoku board"
         ref={gridRef}
-        onPointerDown={drawing ? onPointerDown : undefined}
-        onPointerMove={drawing ? onPointerMove : undefined}
+        onPointerDown={drag ? onPointerDown : undefined}
+        onPointerMove={drag ? onPointerMove : undefined}
       >
         {board.map((value, index) => {
           const [row, col] = indexToRowCol(index);
@@ -101,6 +111,7 @@ export default function SudokuGrid({
           if (col % 3 === 2 && col !== 8) classes.push('border-right');
           if (row % 3 === 2 && row !== 8) classes.push('border-bottom');
           if (conflicts.has(index)) classes.push('conflict');
+          if (blocked.has(index)) classes.push('non-sudoku');
 
           return (
             <input
@@ -112,12 +123,20 @@ export default function SudokuGrid({
               type="text"
               inputMode="numeric"
               maxLength={1}
-              readOnly={drawing}
+              readOnly={tool !== 'digit'}
               value={value === 0 ? '' : String(value)}
               aria-label={`Row ${row + 1}, column ${col + 1}`}
               onChange={(e) => handleChange(index, e.target.value)}
               onKeyDown={(e) => handleKeyDown(index, e)}
               onFocus={(e) => e.target.select()}
+              onPointerDown={
+                tool === 'non-sudoku'
+                  ? (e) => {
+                      e.preventDefault();
+                      onToggleNonSudoku(index);
+                    }
+                  : undefined
+              }
             />
           );
         })}
