@@ -21,6 +21,7 @@ export class Solver {
   private recursionCount = 0;
   private readonly progressCallback?: ProgressCallback | undefined;
   private readonly size: number;
+  private weightBump: number = 1;
 
   // invariants:
   //   c of constraints has c.cells between 0 and SIZE-1
@@ -49,9 +50,11 @@ export class Solver {
   public reset(): void {
     this.recursionCount = 0;
     for (const c of this.constraints) c.weight = 1;
+    this.weightBump = 1;
   }
 
   public solve(board: Board): SolveResult {
+    const startTime = performance.now();
     if (!Array.isArray(board) || board.length !== this.size)
       throw new Error('Solve called with missized board');
 
@@ -75,6 +78,7 @@ export class Solver {
     for (let idx = 0; idx < originalBoard.length; ++idx) {
       if (this.constraintLookup[idx]!.length === 0) ret.board[idx] = originalBoard[idx]!;
     }
+    console.log('Took', performance.now() - startTime, 'ms');
     return ret;
   }
 
@@ -98,9 +102,11 @@ export class Solver {
 
   // precondition: i is a valid board index
   private cellWeight(i: number) {
-    return (
-      1 + this.constraintLookup[i]!.map((c) => c.c.weight).reduce((l, r) => l + r, 0)
-    );
+    let w = this.weightBump;
+    for (const { c } of this.constraintLookup[i]!) {
+      w += c.weight;
+    }
+    return w;
   }
 
   private intersect(board1: Board, board2: Board) {
@@ -170,23 +176,34 @@ export class Solver {
     if (res.kind !== 'ambiguous') return res;
     const possiblyForced = res.board;
     for (;;) {
+      // use size^3 instead of size here because if we trust the intersect pruning, we should usually find a forced value here
+      // and will need to examine all the possibilities. experimentally, ^3 seems better than ^2 or ^4
       const mostRestrictedIndex = minIndex(possibilities, (p, i) =>
         board[i] === 0 && possiblyForced[i] !== 0
-          ? p.size / this.cellWeight(i)
+          ? (p.size * p.size * p.size) / this.cellWeight(i)
           : Infinity,
       );
       if (mostRestrictedIndex === -1) return ambiguous(board);
       const curPossibilities = possibilities[mostRestrictedIndex]!;
       for (const v of curPossibilities) {
+        if (v === possiblyForced[mostRestrictedIndex]) continue;
         board[mostRestrictedIndex] = v;
         const nextPossibilities = possibilities.map((d) => d.clone());
         nextPossibilities[mostRestrictedIndex] = Bitfield.single(v);
-        if (
-          !this.removeConflicts(mostRestrictedIndex, nextPossibilities) ||
-          this.solveRecursive(board, nextPossibilities, false).kind === 'invalid'
-        ) {
+        if (!this.removeConflicts(mostRestrictedIndex, nextPossibilities)) {
           curPossibilities.delete(v);
+          continue;
         }
+        const speculative = this.solveRecursive(board, nextPossibilities, false);
+        if (speculative.kind === 'invalid') {
+          curPossibilities.delete(v);
+          continue;
+        }
+        for (const [index, value] of possiblyForced.entries()) {
+          if (value !== speculative.board[index]) possiblyForced[index] = 0;
+        }
+        // we skipped the known good possiblyForced entry, so if we are here we have a second good entry and the cell is ambiguous, no need to check further
+        break;
       }
       if (curPossibilities.size > 1) {
         possiblyForced[mostRestrictedIndex] = 0;
@@ -211,7 +228,7 @@ export class Solver {
     for (const { c, i } of this.constraintLookup[idx]!) {
       const domains = c.cells.map((n) => possibilities[n]!);
       if (c.prune(domains, i) && domains.some((d) => d.size === 0)) {
-        c.weight += 1;
+        c.weight += this.weightBump;
         this.decayWeights();
         return false;
       }
@@ -220,6 +237,10 @@ export class Solver {
   }
 
   private decayWeights(): void {
-    for (const c of this.constraints) c.weight *= 0.99;
+    this.weightBump /= 0.99;
+    if (this.weightBump > 1000) {
+      for (const c of this.constraints) c.weight /= this.weightBump;
+      this.weightBump = 1;
+    }
   }
 }
