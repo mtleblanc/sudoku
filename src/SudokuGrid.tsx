@@ -1,9 +1,12 @@
 import { useMemo, useRef } from 'react';
 import type { Board } from './sudoku';
-import { findConflicts, indexToRowCol, rowColToIndex } from './sudoku';
 import type { Clue, Tool } from './clues';
 import { isDragTool } from './clues';
+import type { GridPlacement } from './coords';
+import { toRowCol, toIndex, activeCells } from './coords';
 import { useClueDrawing } from './useClueDrawing';
+import { useGridEditing } from './useGridEditing';
+import GridOverlay from './GridOverlay';
 import './SudokuGrid.css';
 
 interface SudokuGridProps {
@@ -14,16 +17,11 @@ interface SudokuGridProps {
   onAddClue: (clue: Clue) => void;
   nonSudoku: number[];
   onToggleNonSudoku: (index: number) => void;
-}
-
-// Cell index -> "x,y" at the cell centre, in the SVG's 9x9 coordinate space.
-function pointsFor(cells: number[]): string {
-  return cells
-    .map((i) => {
-      const [row, col] = indexToRowCol(i);
-      return `${col + 0.5},${row + 0.5}`;
-    })
-    .join(' ');
+  width: number;
+  grids: GridPlacement[];
+  selectedGrid: number | null;
+  onSelectGrid: (index: number | null) => void;
+  onMoveGrid: (index: number, dRow: number, dCol: number) => void;
 }
 
 export default function SudokuGrid({
@@ -34,14 +32,32 @@ export default function SudokuGrid({
   onAddClue,
   nonSudoku,
   onToggleNonSudoku,
+  width,
+  grids,
+  selectedGrid,
+  onSelectGrid,
+  onMoveGrid,
 }: SudokuGridProps) {
-  const conflicts = useMemo(() => findConflicts(board), [board]);
+  const height = board.length / width;
   const blocked = useMemo(() => new Set(nonSudoku), [nonSudoku]);
+  const active = useMemo(() => activeCells(grids, width), [grids, width]);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const { gridRef, drawnPath, onPointerDown, onPointerMove } = useClueDrawing(
     tool,
     onAddClue,
+    width,
+    height,
   );
+  const movingGrids = tool === 'grid';
+  const gridEditing = useGridEditing({
+    gridRef,
+    active: movingGrids,
+    grids,
+    width,
+    height,
+    onMoveGrid,
+    onSelectGrid,
+  });
 
   const drag = isDragTool(tool);
 
@@ -52,8 +68,9 @@ export default function SudokuGrid({
   };
 
   const focusCell = (row: number, col: number) => {
-    if (row < 0 || row > 8 || col < 0 || col > 8) return;
-    inputRefs.current[rowColToIndex(row, col)]?.focus();
+    if (row < 0 || row >= height || col < 0 || col >= width) return;
+    const index = toIndex(row, col, width);
+    if (active.has(index)) inputRefs.current[index]?.focus();
   };
 
   const handleChange = (index: number, raw: string) => {
@@ -63,7 +80,7 @@ export default function SudokuGrid({
   };
 
   const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    const [row, col] = indexToRowCol(index);
+    const [row, col] = toRowCol(index, width);
     switch (e.key) {
       case 'ArrowUp':
         e.preventDefault();
@@ -95,24 +112,30 @@ export default function SudokuGrid({
     <div
       className={`grid-wrap${drag ? ' drawing-mode' : ''}${
         tool === 'non-sudoku' ? ' block-mode' : ''
-      }`}
+      }${movingGrids ? ' moving-mode' : ''}`}
+      style={{ aspectRatio: `${width} / ${height}` }}
     >
       <div
         className="sudoku-grid"
         role="grid"
         aria-label="Sudoku board"
         ref={gridRef}
-        onPointerDown={drag ? onPointerDown : undefined}
-        onPointerMove={drag ? onPointerMove : undefined}
+        style={{
+          gridTemplateColumns: `repeat(${width}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${height}, minmax(0, 1fr))`,
+        }}
+        onPointerDown={
+          movingGrids ? gridEditing.onPointerDown : drag ? onPointerDown : undefined
+        }
+        onPointerMove={
+          movingGrids ? gridEditing.onPointerMove : drag ? onPointerMove : undefined
+        }
       >
         {board.map((value, index) => {
-          const [row, col] = indexToRowCol(index);
+          if (!active.has(index)) return <div key={index} className="cell-gap" />;
+          const [row, col] = toRowCol(index, width);
           const classes = ['sudoku-cell'];
-          if (col % 3 === 2 && col !== 8) classes.push('border-right');
-          if (row % 3 === 2 && row !== 8) classes.push('border-bottom');
-          if (conflicts.has(index)) classes.push('conflict');
           if (blocked.has(index)) classes.push('non-sudoku');
-
           return (
             <input
               key={index}
@@ -142,71 +165,16 @@ export default function SudokuGrid({
         })}
       </div>
 
-      <svg
-        className="clue-overlay"
-        viewBox="0 0 9 9"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <marker
-            id="arrowhead"
-            viewBox="0 0 10 10"
-            refX="9"
-            refY="5"
-            markerUnits="userSpaceOnUse"
-            markerWidth="0.4"
-            markerHeight="0.4"
-            orient="auto"
-          >
-            <path className="arrow-head" d="M0,1 L9,5 L0,9 z" />
-          </marker>
-        </defs>
-        {clues.map((clue, i) => {
-          if (clue.type === 'whisper') {
-            return (
-              <polyline key={i} className="whisper-line" points={pointsFor(clue.cells)} />
-            );
-          }
-          if (clue.type === 'arrow') {
-            const bulb = clue.cells[0];
-            if (bulb === undefined) return null;
-            const [br, bc] = indexToRowCol(bulb);
-            return (
-              <g key={i}>
-                {clue.cells.length > 1 && (
-                  <polyline
-                    className="arrow-shaft"
-                    points={pointsFor(clue.cells)}
-                    markerEnd="url(#arrowhead)"
-                  />
-                )}
-                <circle className="arrow-bulb" cx={bc + 0.5} cy={br + 0.5} r={0.38} />
-              </g>
-            );
-          }
-          const a = clue.cells[0];
-          const b = clue.cells[1];
-          if (a === undefined || b === undefined) return null;
-          const [ar, ac] = indexToRowCol(a);
-          const [br, bc] = indexToRowCol(b);
-          return (
-            <circle
-              key={i}
-              className={`kropki ${clue.type}`}
-              cx={(ac + bc) / 2 + 0.5}
-              cy={(ar + br) / 2 + 0.5}
-              r={0.15}
-            />
-          );
-        })}
-        {(tool === 'whisper' || tool === 'arrow') && drawnPath.length > 1 && (
-          <polyline
-            className="whisper-line whisper-drawing"
-            points={pointsFor(drawnPath)}
-          />
-        )}
-      </svg>
+      <GridOverlay
+        width={width}
+        height={height}
+        grids={grids}
+        clues={clues}
+        drawnPath={drawnPath}
+        tool={tool}
+        selectedGrid={movingGrids ? selectedGrid : null}
+        gridPreview={gridEditing.preview}
+      />
     </div>
   );
 }

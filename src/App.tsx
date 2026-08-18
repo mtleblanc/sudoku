@@ -4,18 +4,14 @@ import ToolPanel from './ToolPanel';
 import ActionBar from './ActionBar';
 import StorageBar from './StorageBar';
 import { emptyBoard, testBoard, generate } from './sudoku';
+import type { Board } from './sudoku';
 import { Solver } from './solver';
 import type { Tool } from './clues';
 import { buildConstraints } from './clues';
 import type { Snapshot } from './storage';
-import {
-  loadCurrent,
-  saveCurrent,
-  loadSaved,
-  persistSaved,
-  copySnapshot,
-} from './storage';
+import { loadCurrent, saveCurrent } from './storage';
 import { useHistory } from './useHistory';
+import { useSavedGrids } from './useSavedGrids';
 import './App.css';
 
 const HINTS: Record<Tool, string> = {
@@ -25,47 +21,73 @@ const HINTS: Record<Tool, string> = {
   'kropki-black': 'Drag between two adjacent cells to place a black (ratio 2) dot.',
   arrow: 'Drag from the sum circle out along the arrow shaft.',
   'non-sudoku': 'Click cells to exclude them from the classic row/column/box rules.',
+  grid: 'Add grids, or drag a grid to reposition it. Click a grid to select it.',
 };
 
+// A fresh single 9x9 grid on a 9-wide canvas.
+function singleGrid(board: Board): Snapshot {
+  return { board, clues: [], nonSudoku: [], width: 9, grids: [{ row: 0, col: 0 }] };
+}
+
 export default function App() {
-  const [saved, setSaved] = useState<Record<string, Snapshot>>(loadSaved);
-  const [currentName, setCurrentName] = useState<string | null>(null);
-  const [tool, setTool] = useState<Tool>('digit');
+  const [tool, setToolState] = useState<Tool>('digit');
   const [status, setStatus] = useState('');
-  const [savingAs, setSavingAs] = useState(false);
-  const [saveName, setSaveName] = useState('');
+  const [selectedGrid, setSelectedGrid] = useState<number | null>(null);
 
   const {
     board,
     clues,
     nonSudoku,
+    width,
+    grids,
     canUndo,
     canRedo,
     commit,
     commitBoard,
     addClue,
     toggleNonSudoku,
+    addGrid,
+    moveGrid,
+    removeGrid,
     undo,
     redo,
   } = useHistory(
-    () => loadCurrent() ?? { board: testBoard(), clues: [], nonSudoku: [] },
+    () => loadCurrent() ?? singleGrid(testBoard()),
     () => setStatus(''),
   );
 
-  const savedNames = Object.keys(saved);
+  // Selection only applies while managing grids; drop it when leaving that tool.
+  const setTool = (next: Tool) => {
+    if (next !== 'grid') setSelectedGrid(null);
+    setToolState(next);
+  };
+
+  const handleAddGrid = () => {
+    setSelectedGrid(grids.length); // the appended grid's index
+    addGrid();
+  };
+  const handleRemoveGrid = () => {
+    if (selectedGrid === null) return;
+    removeGrid(selectedGrid);
+    setSelectedGrid(null);
+  };
+
+  const saves = useSavedGrids(
+    { board, clues, nonSudoku, width, grids },
+    commit,
+    setStatus,
+  );
 
   // Autosave the current snapshot (only the current state, never the history).
   useEffect(() => {
-    saveCurrent({ board, clues, nonSudoku });
-  }, [board, clues, nonSudoku]);
-
-  // Persist the named-saves map whenever it changes.
-  useEffect(() => {
-    persistSaved(saved);
-  }, [saved]);
+    saveCurrent({ board, clues, nonSudoku, width, grids });
+  }, [board, clues, nonSudoku, width, grids]);
 
   const handleSolve = () => {
-    const result = new Solver(buildConstraints(clues, nonSudoku)).solve(board);
+    const result = new Solver(
+      buildConstraints(grids, width, clues, nonSudoku),
+      board.length,
+    ).solve(board);
     switch (result.kind) {
       case 'solved':
         commitBoard(result.board);
@@ -81,86 +103,25 @@ export default function App() {
     }
   };
 
-  // Clear wipes both digits and constraints. A brand-new grid is no longer tied
-  // to the last-loaded save, so a reflexive Save can't silently overwrite it.
+  // Clear/Generate make a brand-new grid, so detach from the last-loaded save —
+  // a reflexive Save then can't silently overwrite it.
   const handleClear = () => {
-    commit({ board: emptyBoard(), clues: [], nonSudoku: [] });
-    setCurrentName(null);
+    commit(singleGrid(emptyBoard()));
+    saves.detach();
+    setSelectedGrid(null);
     setStatus('');
   };
   const handleGenerate = () => {
-    commit({ board: generate().puzzle, clues: [], nonSudoku: [] });
-    setCurrentName(null);
+    commit(singleGrid(generate().puzzle));
+    saves.detach();
+    setSelectedGrid(null);
     setStatus('');
-  };
-
-  const writeSave = (name: string) => {
-    setSaved((prev) => ({ ...prev, [name]: copySnapshot({ board, clues, nonSudoku }) }));
-    setCurrentName(name);
-  };
-
-  // Quick save to the current name, or fall back to Save As for an untitled grid.
-  const handleSave = () => {
-    if (currentName) {
-      writeSave(currentName);
-      setStatus(`Saved "${currentName}"`);
-    } else {
-      setSaveName('');
-      setSavingAs(true);
-    }
-  };
-
-  const openSaveAs = () => {
-    setSaveName(currentName ?? '');
-    setSavingAs(true);
-  };
-
-  const doSaveAs = () => {
-    const name = saveName.trim();
-    if (!name) return;
-    if (
-      saved[name] &&
-      !window.confirm(`A grid named "${name}" already exists. Overwrite it?`)
-    ) {
-      return;
-    }
-    writeSave(name);
-    setSavingAs(false);
-    setSaveName('');
-    setStatus(`Saved as "${name}"`);
-  };
-
-  const loadGrid = (name: string) => {
-    const snap = saved[name];
-    if (!snap) return;
-    commit(copySnapshot(snap));
-    setCurrentName(name);
-    setStatus(`Loaded "${name}"`);
-  };
-
-  const deleteSave = (name: string) => {
-    if (!saved[name] || !window.confirm(`Delete "${name}"?`)) return;
-    setSaved((prev) => {
-      const next = { ...prev };
-      delete next[name];
-      return next;
-    });
-    if (currentName === name) setCurrentName(null);
-    setStatus(`Deleted "${name}"`);
-  };
-
-  const cancelSaveAs = () => {
-    setSavingAs(false);
-    setSaveName('');
-  };
-  const deleteCurrent = () => {
-    if (currentName) deleteSave(currentName);
   };
 
   // Log the current puzzle as a paste-ready object literal for test fixtures.
   const handleExport = () => {
     console.log(
-      `{ board: ${JSON.stringify(board)}, clues: ${JSON.stringify(clues)}, nonSudoku: ${JSON.stringify(nonSudoku)} }`,
+      `{ board: ${JSON.stringify(board)}, clues: ${JSON.stringify(clues)}, nonSudoku: ${JSON.stringify(nonSudoku)}, width: ${width}, grids: ${JSON.stringify(grids)} }`,
     );
     setStatus('Puzzle logged to console');
   };
@@ -181,6 +142,11 @@ export default function App() {
           onAddClue={addClue}
           nonSudoku={nonSudoku}
           onToggleNonSudoku={toggleNonSudoku}
+          width={width}
+          grids={grids}
+          selectedGrid={selectedGrid}
+          onSelectGrid={setSelectedGrid}
+          onMoveGrid={moveGrid}
         />
         <ToolPanel
           tool={tool}
@@ -190,6 +156,9 @@ export default function App() {
           canRedo={canRedo}
           onRedo={redo}
           onClear={handleClear}
+          onAddGrid={handleAddGrid}
+          onRemoveGrid={handleRemoveGrid}
+          canRemoveGrid={selectedGrid !== null && grids.length > 1}
         />
       </div>
 
@@ -200,17 +169,17 @@ export default function App() {
           onExport={handleExport}
         />
         <StorageBar
-          savedNames={savedNames}
-          currentName={currentName}
-          savingAs={savingAs}
-          saveName={saveName}
-          onSaveNameChange={setSaveName}
-          onLoad={loadGrid}
-          onSave={handleSave}
-          onOpenSaveAs={openSaveAs}
-          onConfirmSaveAs={doSaveAs}
-          onCancelSaveAs={cancelSaveAs}
-          onDelete={deleteCurrent}
+          savedNames={saves.savedNames}
+          currentName={saves.currentName}
+          savingAs={saves.savingAs}
+          saveName={saves.saveName}
+          onSaveNameChange={saves.setSaveName}
+          onLoad={saves.load}
+          onSave={saves.save}
+          onOpenSaveAs={saves.openSaveAs}
+          onConfirmSaveAs={saves.confirmSaveAs}
+          onCancelSaveAs={saves.cancelSaveAs}
+          onDelete={saves.deleteCurrent}
         />
       </div>
 

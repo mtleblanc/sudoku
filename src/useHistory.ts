@@ -1,6 +1,12 @@
 import { useEffect, useReducer, useRef } from 'react';
 import type { Board } from './sudoku';
 import type { Clue } from './clues';
+import type { GridPlacement } from './coords';
+import {
+  addGrid as addGridOp,
+  moveGrid as moveGridOp,
+  removeGrid as removeGridOp,
+} from './coords';
 import type { Snapshot } from './storage';
 
 interface History {
@@ -32,6 +38,8 @@ export interface HistoryControls {
   board: Board;
   clues: Clue[];
   nonSudoku: number[];
+  width: number;
+  grids: GridPlacement[];
   canUndo: boolean;
   canRedo: boolean;
   commit: (snapshot: Snapshot) => void;
@@ -39,6 +47,9 @@ export interface HistoryControls {
   commitClues: (clues: Clue[]) => void;
   addClue: (clue: Clue) => void;
   toggleNonSudoku: (index: number) => void;
+  addGrid: () => void;
+  moveGrid: (index: number, dRow: number, dCol: number) => void;
+  removeGrid: (index: number) => void;
   undo: () => void;
   redo: () => void;
 }
@@ -62,10 +73,14 @@ export function useHistory(
   const board = current.board;
   const clues = current.clues;
   const nonSudoku = current.nonSudoku;
+  const width = current.width;
+  const grids = current.grids;
 
   const commit = (snapshot: Snapshot) => dispatch({ type: 'commit', snapshot });
-  const commitBoard = (next: Board) => commit({ board: next, clues, nonSudoku });
-  const commitClues = (next: Clue[]) => commit({ board, clues: next, nonSudoku });
+  const commitBoard = (next: Board) =>
+    commit({ board: next, clues, nonSudoku, width, grids });
+  const commitClues = (next: Clue[]) =>
+    commit({ board, clues: next, nonSudoku, width, grids });
   const addClue = (clue: Clue) => commitClues([...clues, clue]);
   const toggleNonSudoku = (index: number) =>
     commit({
@@ -74,7 +89,14 @@ export function useHistory(
       nonSudoku: nonSudoku.includes(index)
         ? nonSudoku.filter((c) => c !== index)
         : [...nonSudoku, index],
+      width,
+      grids,
     });
+  const snapshot = (): Snapshot => ({ board, clues, nonSudoku, width, grids });
+  const addGrid = () => commit(addGridOp(snapshot()));
+  const moveGrid = (index: number, dRow: number, dCol: number) =>
+    commit(moveGridOp(snapshot(), index, dRow, dCol));
+  const removeGrid = (index: number) => commit(removeGridOp(snapshot(), index));
   const undo = () => {
     dispatch({ type: 'undo' });
     onNavigateRef.current?.();
@@ -107,6 +129,8 @@ export function useHistory(
     board,
     clues,
     nonSudoku,
+    width,
+    grids,
     canUndo: history.index > 0,
     canRedo: history.index < history.stack.length - 1,
     commit,
@@ -114,6 +138,9 @@ export function useHistory(
     commitClues,
     addClue,
     toggleNonSudoku,
+    addGrid,
+    moveGrid,
+    removeGrid,
     undo,
     redo,
   };

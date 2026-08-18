@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { indexToRowCol, rowColToIndex } from './sudoku';
 import type { Clue, Tool } from './clues';
 import { isDragTool } from './clues';
+import { toRowCol } from './coords';
 
 // Fraction of each cell, per side, treated as a dead zone. A cell only joins the
 // path when the pointer crosses its central region, so clipping the corner of a
 // neighbour while dragging diagonally doesn't pick it up.
 const DEAD_ZONE = 0.22;
 
-function orthogonallyAdjacent(a: number, b: number): boolean {
-  const [ar, ac] = indexToRowCol(a);
-  const [br, bc] = indexToRowCol(b);
+function orthogonallyAdjacent(a: number, b: number, width: number): boolean {
+  const [ar, ac] = toRowCol(a, width);
+  const [br, bc] = toRowCol(b, width);
   const dr = Math.abs(ar - br);
   const dc = Math.abs(ac - bc);
   return (dr === 1 && dc === 0) || (dr === 0 && dc === 1);
@@ -23,10 +23,15 @@ export interface ClueDrawing {
   onPointerMove: (e: React.PointerEvent) => void;
 }
 
-// Pointer-drag placement of variant clues over the grid. A whisper is the whole
-// drag path; a kropki dot is the start cell plus the first orthogonally-adjacent
-// cell the drag enters. In 'digit' mode it does nothing.
-export function useClueDrawing(tool: Tool, onAddClue: (clue: Clue) => void): ClueDrawing {
+// Pointer-drag placement of variant clues over the canvas. A whisper/arrow is
+// the whole drag path; a kropki dot is the start cell plus the first
+// orthogonally-adjacent cell the drag enters. In non-drag tools it does nothing.
+export function useClueDrawing(
+  tool: Tool,
+  onAddClue: (clue: Clue) => void,
+  width: number,
+  height: number,
+): ClueDrawing {
   const gridRef = useRef<HTMLDivElement | null>(null);
 
   // Drawing state lives in refs (so the window pointerup handler always sees the
@@ -38,6 +43,8 @@ export function useClueDrawing(tool: Tool, onAddClue: (clue: Clue) => void): Clu
   onAddClueRef.current = onAddClue;
   const toolRef = useRef(tool);
   toolRef.current = tool;
+  const widthRef = useRef(width);
+  widthRef.current = width;
 
   useEffect(() => {
     // Reset any in-progress drawing whenever the active tool isn't a drag tool.
@@ -60,7 +67,8 @@ export function useClueDrawing(tool: Tool, onAddClue: (clue: Clue) => void): Clu
       } else if (active === 'kropki-white' || active === 'kropki-black') {
         const a = path[0];
         const b = path.find(
-          (c, i) => i > 0 && a !== undefined && orthogonallyAdjacent(a, c),
+          (c, i) =>
+            i > 0 && a !== undefined && orthogonallyAdjacent(a, c, widthRef.current),
         );
         if (a !== undefined && b !== undefined) {
           onAddClueRef.current({ type: active, cells: [a, b] });
@@ -75,15 +83,15 @@ export function useClueDrawing(tool: Tool, onAddClue: (clue: Clue) => void): Clu
     };
   }, [tool]);
 
-  // Cell under the pointer, or null if outside the grid or within a cell's dead
+  // Cell under the pointer, or null if outside the canvas or within a cell's dead
   // zone (near its edges/corners).
   const cellAt = (clientX: number, clientY: number): number | null => {
     const el = gridRef.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
-    const fx = ((clientX - rect.left) / rect.width) * 9;
-    const fy = ((clientY - rect.top) / rect.height) * 9;
-    if (fx < 0 || fx >= 9 || fy < 0 || fy >= 9) return null;
+    const fx = ((clientX - rect.left) / rect.width) * width;
+    const fy = ((clientY - rect.top) / rect.height) * height;
+    if (fx < 0 || fx >= width || fy < 0 || fy >= height) return null;
     const col = Math.floor(fx);
     const row = Math.floor(fy);
     const withinX = fx - col;
@@ -96,7 +104,7 @@ export function useClueDrawing(tool: Tool, onAddClue: (clue: Clue) => void): Clu
     ) {
       return null;
     }
-    return rowColToIndex(row, col);
+    return row * width + col;
   };
 
   const pushCell = (index: number) => {

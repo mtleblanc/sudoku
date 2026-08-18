@@ -7,6 +7,7 @@ const TOOLS: { tool: Tool; label: string }[] = [
   { tool: 'kropki-black', label: 'Black ●' },
   { tool: 'arrow', label: 'Arrow' },
   { tool: 'non-sudoku', label: 'Non-sudoku' },
+  { tool: 'grid', label: 'Grids' },
 ];
 
 interface ToolPanelProps {
@@ -17,6 +18,9 @@ interface ToolPanelProps {
   canRedo: boolean;
   onRedo: () => void;
   onClear: () => void;
+  onAddGrid: () => void;
+  onRemoveGrid: () => void;
+  canRemoveGrid: boolean;
 }
 
 export default function ToolPanel({
@@ -27,6 +31,9 @@ export default function ToolPanel({
   canRedo,
   onRedo,
   onClear,
+  onAddGrid,
+  onRemoveGrid,
+  canRemoveGrid,
 }: ToolPanelProps) {
   return (
     <div className="tool-panel">
@@ -42,6 +49,21 @@ export default function ToolPanel({
           </button>
         ))}
       </div>
+      {tool === 'grid' && (
+        <div className="tool-panel-footer">
+          <button type="button" className="btn" onClick={onAddGrid}>
+            Add grid
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!canRemoveGrid}
+            onClick={onRemoveGrid}
+          >
+            Remove grid
+          </button>
+        </div>
+      )}
       <div className="tool-panel-footer">
         <button type="button" className="btn" disabled={!canUndo} onClick={onUndo}>
           Undo

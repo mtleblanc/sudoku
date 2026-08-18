@@ -22,6 +22,14 @@
   cursor: pointer;
 }
 
+.grid-wrap.moving-mode {
+  touch-action: none;
+  cursor: move;
+}
+.grid-wrap.moving-mode .sudoku-cell {
+  pointer-events: none;
+}
+
 /* Cells excluded from the classic row/col/box rules. */
 .sudoku-cell.non-sudoku {
   background: var(--non-sudoku-bg);
@@ -37,6 +45,7 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  overflow: visible;
   z-index: 2;
 }
 
@@ -84,23 +93,46 @@
   stroke: none;
 }
 
+/* Grid structure (cell separators + box/outer borders), drawn per grid. */
+.grid-line {
+  stroke: var(--grid-thin);
+  stroke-width: 0.02;
+  pointer-events: none;
+}
+.grid-line.major {
+  stroke: var(--grid-strong);
+  stroke-width: 0.06;
+}
+
+/* Canvas positions covered by no grid. */
+.cell-gap {
+  background: transparent;
+}
+
+/* Grid selection highlight + drag ghost (grid-management tool). */
+.grid-selected {
+  fill: var(--accent);
+  opacity: 0.12;
+  stroke: var(--accent);
+  stroke-width: 0.04;
+}
+.grid-ghost {
+  fill: var(--accent);
+  opacity: 0.25;
+  stroke: var(--accent);
+  stroke-width: 0.06;
+}
+
 .sudoku-grid {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
-  grid-template-rows: repeat(9, 1fr);
   width: 100%;
   height: 100%;
-  border: 3px solid var(--grid-strong);
   background: var(--cell-bg);
-  border-radius: 6px;
   overflow: hidden;
 }
 
 .sudoku-cell {
-  /* Thin separators between adjacent cells. */
-  border: 0 solid var(--grid-thin);
-  border-right-width: 1px;
-  border-bottom-width: 1px;
+  border: none;
   outline: none;
   text-align: center;
   font-size: clamp(1.1rem, 5vw, 1.8rem);
@@ -111,26 +143,10 @@
   padding: 0;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
   transition: background-color 0.12s ease;
-}
-
-/* Drop the trailing borders on the last column/row so they don't
-   double up against the outer grid border. */
-.sudoku-cell:nth-child(9n) {
-  border-right-width: 0;
-}
-.sudoku-cell:nth-child(n + 73) {
-  border-bottom-width: 0;
-}
-
-/* Thick separators on the 3x3 box boundaries. */
-.sudoku-cell.border-right {
-  border-right-width: 3px;
-  border-right-color: var(--grid-strong);
-}
-.sudoku-cell.border-bottom {
-  border-bottom-width: 3px;
-  border-bottom-color: var(--grid-strong);
 }
 
 .sudoku-cell:hover {

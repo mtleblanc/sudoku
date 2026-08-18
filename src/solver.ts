@@ -55,6 +55,13 @@ export class Solver {
     if (!Array.isArray(board) || board.length !== this.size)
       throw new Error('Solve called with missized board');
 
+    // ugly temporary (hopefully) way to deal with unconstrained cells.  set them to all to a valid value then set back after
+    const originalBoard = board;
+    board = [...board];
+    for (let idx = 0; idx < board.length; ++idx) {
+      if (this.constraintLookup[idx]!.length === 0) board[idx] = 1;
+    }
+
     const possibilities = board.map((i: Cell) =>
       i === 0 ? Bitfield.full() : Bitfield.single(i),
     );
@@ -63,7 +70,12 @@ export class Solver {
         return invalid;
       }
     }
-    return this.fillAmbiguous(board, possibilities);
+    const ret = this.fillAmbiguous(board, possibilities);
+    if (ret.kind === 'invalid') return ret;
+    for (let idx = 0; idx < originalBoard.length; ++idx) {
+      if (this.constraintLookup[idx]!.length === 0) ret.board[idx] = originalBoard[idx]!;
+    }
+    return ret;
   }
 
   private fillForced(board: Board, possibilities: Bitfield[]) {
