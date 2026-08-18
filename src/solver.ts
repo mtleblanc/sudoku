@@ -55,6 +55,7 @@ export class Solver {
 
   public solve(board: Board): SolveResult {
     const startTime = performance.now();
+    this.reset();
     if (!Array.isArray(board) || board.length !== this.size)
       throw new Error('Solve called with missized board');
 
@@ -78,7 +79,13 @@ export class Solver {
     for (let idx = 0; idx < originalBoard.length; ++idx) {
       if (this.constraintLookup[idx]!.length === 0) ret.board[idx] = originalBoard[idx]!;
     }
-    console.log('Took', performance.now() - startTime, 'ms');
+    console.log(
+      'Took',
+      performance.now() - startTime,
+      'ms with',
+      this.recursionCount,
+      'recursions',
+    );
     return ret;
   }
 
@@ -88,8 +95,7 @@ export class Solver {
       updated = false;
       for (let idx = 0; idx < board.length; ++idx) {
         if (board[idx] === 0 && possibilities[idx]!.size === 1) {
-          const [firstChoice] = possibilities[idx]!;
-          board[idx] = firstChoice!;
+          board[idx] = possibilities[idx]!.min();
           if (!this.removeConflicts(idx, possibilities)) {
             return true;
           }
@@ -210,8 +216,7 @@ export class Solver {
         board[mostRestrictedIndex] = 0;
       } else {
         // don't need to check size === 1 or this.fillForced return value since earlier solveRecursives would have returned invalid and returned/pruned
-        const [v] = curPossibilities;
-        board[mostRestrictedIndex] = v!;
+        board[mostRestrictedIndex] = curPossibilities.min();
         this.fillForced(board, possibilities);
       }
     }

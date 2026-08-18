@@ -11,6 +11,22 @@ export class Bitfield {
     return (this.bits & this.bit(v)) !== 0;
   }
 
+  min() {
+    return 32 - Math.clz32(this.bits & -this.bits);
+  }
+
+  max() {
+    return 32 - Math.clz32(this.bits);
+  }
+
+  minMax(): [number, number] {
+    return [this.min(), this.max()];
+  }
+
+  copy(o: Bitfield) {
+    this.bits = o.bits;
+  }
+
   clear() {
     this.bits = 0;
   }
@@ -73,10 +89,10 @@ function pruneSudoku(domains: Bitfield[], index: number) {
   const cell = domains[index];
   if (!cell || cell.size !== 1) return true;
   let changed = false;
-  const [item] = cell;
+  const item = cell.min();
   domains.forEach((v, i) => {
     if (i === index) return;
-    changed = v.delete(item!) || changed;
+    changed = v.delete(item) || changed;
   });
   if (domains.reduce((l, r) => l.union(r)).size < domains.length) {
     // not enough digits to fill cells, wipeout one domain to trigger failure
@@ -126,22 +142,32 @@ export function box(b: number): Constraint {
 }
 
 function pruneWhisper(domains: Bitfield[], index: number) {
-  let changed = false;
-  if (domains[index]!.size !== 1) return true;
-  const [n] = domains[index]!;
+  let changedLeft = false;
+  let changedRight = false;
+
+  const [min, max] = domains[index]!.minMax();
   if (index > 0) {
-    for (const v of domains[index - 1]!) {
-      if (Math.abs(v - n!) < 5) domains[index - 1]!.delete(v);
-      changed = true;
+    const left = domains[index - 1]!;
+    for (const v of left) {
+      if (Math.abs(v - min) < 5 && Math.abs(v - max) < 5) {
+        changedLeft = true;
+        left.delete(v);
+      }
     }
   }
   if (index + 1 < domains.length) {
-    for (const v of domains[index + 1]!) {
-      if (Math.abs(v - n!) < 5) domains[index + 1]!.delete(v);
-      changed = true;
+    const right = domains[index + 1]!;
+    for (const v of right) {
+      if (Math.abs(v - min) < 5 && Math.abs(v - max) < 5) {
+        changedRight = true;
+        right.delete(v);
+      }
     }
   }
-  return changed;
+  // this can loop back to repruning the same cell but that is desireable and limited to domain.size recursions
+  if (changedLeft) pruneWhisper(domains, index - 1);
+  if (changedRight) pruneWhisper(domains, index + 1);
+  return changedLeft || changedRight;
 }
 
 export function germanWhisper(cells: number[]): Constraint {
@@ -211,22 +237,48 @@ export function blackKropki(cells: [number, number]): Constraint {
   };
 }
 
-// completely crude right now, just check if fully filled
+// only global checking, ignores which cell was filled. removes values that would be too large/too small if all
+// other values were min/maxed as appropriate we skip the minSum < minHead case as we don't expect it to do much
+// pruning, the limit <= mins[i] check would almost always be true
 function pruneArrow(domains: Bitfield[]) {
   if (domains.length < 2)
     throw new Error(
       'Arrow constraint must have at least one arrow cell in addition to circle',
     );
-  if (domains.some((d) => d.size > 1)) return false;
-  const firsts = domains.map((d) => {
-    const [v] = d;
-    return v!;
-  });
-  if (firsts[0]! * 2 !== firsts.reduce((l, r) => l + r)) {
-    domains[0]!.clear();
-    return true;
+  let changed = false;
+  const head = domains[0]!;
+  const mins = domains.map((d) => d.min());
+  const maxes = domains.map((d) => d.max());
+  const maxHead = maxes[0]!;
+  const minHead = mins[0]!;
+  const minSum = mins.reduce((l, r) => l + r) - minHead;
+  const maxSum = maxes.reduce((l, r) => l + r) - maxHead;
+  if (minSum > minHead) {
+    changed = true;
+    for (const v of head) {
+      if (v < minSum) head.delete(v);
+    }
   }
-  return false;
+  if (maxSum < maxHead) {
+    changed = true;
+    for (const v of head) {
+      if (v > maxSum) head.delete(v);
+    }
+  } else {
+    // maxHead *may* have changed when clearing out the heads that were too low, but only if all head values were removed,
+    // in which case this is a bit of extra but harmless work
+    const range = maxHead - minSum;
+    for (const [i, d] of domains.entries()) {
+      if (i === 0) continue;
+      const limit = mins[i]! + range;
+      if (limit >= maxes[i]!) continue;
+      changed = true;
+      for (const v of d) {
+        if (v > limit) d.delete(v);
+      }
+    }
+  }
+  return changed;
 }
 
 export function arrowConstraint(cells: number[]): Constraint {
