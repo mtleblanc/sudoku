@@ -5,12 +5,13 @@ import {
   whiteKropki,
   blackKropki,
   arrowConstraint,
+  thermoConstraint,
 } from './constraints';
 import type { GridPlacement } from './coords';
 import { gridUnits } from './coords';
 
 // Variant clue types the UI can place. Classic row/col/box rules are implicit.
-export type ClueType = 'whisper' | 'kropki-white' | 'kropki-black' | 'arrow';
+export type ClueType = 'whisper' | 'kropki-white' | 'kropki-black' | 'arrow' | 'thermo';
 
 // The active grid tool: digit entry, marking non-sudoku cells, managing grids,
 // or placing a clue.
@@ -22,7 +23,8 @@ export function isDragTool(tool: Tool): boolean {
     tool === 'whisper' ||
     tool === 'kropki-white' ||
     tool === 'kropki-black' ||
-    tool === 'arrow'
+    tool === 'arrow' ||
+    tool === 'thermo'
   );
 }
 
@@ -36,6 +38,7 @@ export const CLUE_TYPES: ClueType[] = [
   'kropki-white',
   'kropki-black',
   'arrow',
+  'thermo',
 ];
 
 // Map a placed clue to the solver constraint the user implemented.
@@ -49,6 +52,8 @@ export function clueToConstraint(clue: Clue): Constraint {
       return blackKropki([clue.cells[0]!, clue.cells[1]!]);
     case 'arrow':
       return arrowConstraint(clue.cells);
+    case 'thermo':
+      return thermoConstraint(clue.cells);
   }
 }
 

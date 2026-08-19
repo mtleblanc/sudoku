@@ -20,6 +20,7 @@ const HINTS: Record<Tool, string> = {
   'kropki-white': 'Drag between two adjacent cells to place a white (consecutive) dot.',
   'kropki-black': 'Drag between two adjacent cells to place a black (ratio 2) dot.',
   arrow: 'Drag from the sum circle out along the arrow shaft.',
+  thermo: 'Drag from the bulb along the thermometer; values must increase.',
   'non-sudoku': 'Click cells to exclude them from the classic row/column/box rules.',
   grid: 'Add grids, or drag a grid to reposition it. Click a grid to select it.',
 };

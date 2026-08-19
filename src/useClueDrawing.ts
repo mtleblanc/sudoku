@@ -61,8 +61,8 @@ export function useClueDrawing(
       pathRef.current = [];
       setDrawnPath([]);
       const active = toolRef.current;
-      if (active === 'whisper' || active === 'arrow') {
-        // whisper: the whole path; arrow: cells[0] is the sum, the rest the shaft.
+      if (active === 'whisper' || active === 'arrow' || active === 'thermo') {
+        // whole-path clues: whisper line, arrow (cells[0] = sum), thermo (cells[0] = bulb).
         if (path.length >= 2) onAddClueRef.current({ type: active, cells: path });
       } else if (active === 'kropki-white' || active === 'kropki-black') {
         const a = path[0];

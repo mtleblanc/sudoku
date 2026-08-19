@@ -222,9 +222,9 @@ export function blackKropki(cells: [number, number]): Constraint {
   };
 }
 
-// only global checking, ignores which cell was filled. removes values that would be too large/too small if all
-// other values were min/maxed as appropriate we skip the minSum < minHead case as we don't expect it to do much
-// pruning, the limit <= mins[i] check would almost always be true
+// removes values that would be too large/too small if all other values were min/maxed as appropriate
+// we skip the minSum < minHead case as we don't expect it to do much pruning, the limit <= mins[i]
+// check would almost always be true
 function pruneArrow(domains: Bitfield[]) {
   if (domains.length < 2)
     throw new Error(
@@ -265,6 +265,30 @@ export function arrowConstraint(cells: number[]): Constraint {
   return {
     cells: cells,
     prune: pruneArrow,
+    check: checkTrivial,
+    weight: 1,
+  };
+}
+
+function pruneThermo(domains: Bitfield[]) {
+  for (const [i, d] of domains.entries()) {
+    if (i > 0) {
+      const prev = domains[i - 1]!.min();
+      if (d.min() > prev) continue;
+      for (const v of d) if (v <= prev) d.delete(v);
+    }
+    if (i + 1 < domains.length) {
+      const next = domains[i + 1]!.max();
+      if (d.max() < next) continue;
+      for (const v of d) if (v >= next) d.delete(v);
+    }
+  }
+}
+
+export function thermoConstraint(cells: number[]): Constraint {
+  return {
+    cells: cells,
+    prune: pruneThermo,
     check: checkTrivial,
     weight: 1,
   };

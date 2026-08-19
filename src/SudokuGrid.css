@@ -2,6 +2,8 @@
   position: relative;
   width: min(90vw, 32rem);
   aspect-ratio: 1;
+  /* Establish a container so cell font-size can scale with the board width. */
+  container-type: inline-size;
 }
 
 .grid-wrap.drawing-mode {
@@ -30,15 +32,14 @@
   pointer-events: none;
 }
 
-/* Cells excluded from the classic row/col/box rules. */
+/* Cells excluded from the classic row/col/box rules (background drawn in the
+   underlay; the input just recolors its digit). */
 .sudoku-cell.non-sudoku {
-  background: var(--non-sudoku-bg);
   color: var(--non-sudoku-text);
 }
-.sudoku-cell.non-sudoku:hover {
-  background: var(--non-sudoku-hover);
-}
 
+/* Clue fills sit BELOW the digits; grid lines/preview sit ABOVE them. */
+.clue-underlay,
 .clue-overlay {
   position: absolute;
   inset: 0;
@@ -46,7 +47,19 @@
   height: 100%;
   pointer-events: none;
   overflow: visible;
-  z-index: 2;
+}
+.clue-underlay {
+  z-index: 1;
+}
+.clue-overlay {
+  z-index: 3;
+}
+
+.cell-bg {
+  fill: var(--cell-bg);
+}
+.non-sudoku-cell {
+  fill: var(--non-sudoku-bg);
 }
 
 .whisper-line {
@@ -93,6 +106,19 @@
   stroke: none;
 }
 
+/* Thermometers: a filled bulb at cells[0] and a thick shaft along the path. */
+.thermo-shaft {
+  fill: none;
+  stroke: var(--thermo-color);
+  stroke-width: 0.34;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.thermo-bulb {
+  fill: var(--thermo-color);
+  stroke: none;
+}
+
 /* Grid structure (cell separators + box/outer borders), drawn per grid. */
 .grid-line {
   stroke: var(--grid-thin);
@@ -124,10 +150,11 @@
 }
 
 .sudoku-grid {
+  position: relative;
+  z-index: 2;
   display: grid;
   width: 100%;
   height: 100%;
-  background: var(--cell-bg);
   overflow: hidden;
 }
 
@@ -135,9 +162,10 @@
   border: none;
   outline: none;
   text-align: center;
-  font-size: clamp(1.1rem, 5vw, 1.8rem);
+  /* ~0.55 of a cell's width; --cols is the board width (columns) */
+  font-size: calc(55cqi / var(--cols));
   font-weight: 500;
-  background: var(--cell-bg);
+  background: transparent;
   color: var(--cell-text);
   caret-color: transparent;
   padding: 0;
@@ -181,6 +209,7 @@
   --non-sudoku-hover: #ddd6fe;
   --non-sudoku-text: #6d28d9;
   --arrow-color: #64748b;
+  --thermo-color: #94a3b8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -198,5 +227,6 @@
     --non-sudoku-hover: #5b21b6;
     --non-sudoku-text: #ddd6fe;
     --arrow-color: #94a3b8;
+    --thermo-color: #64748b;
   }
 }

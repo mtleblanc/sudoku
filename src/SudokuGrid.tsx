@@ -6,6 +6,7 @@ import type { GridPlacement } from './coords';
 import { toRowCol, toIndex, activeCells } from './coords';
 import { useClueDrawing } from './useClueDrawing';
 import { useGridEditing } from './useGridEditing';
+import ClueLayer from './ClueLayer';
 import GridOverlay from './GridOverlay';
 import './SudokuGrid.css';
 
@@ -113,8 +114,17 @@ export default function SudokuGrid({
       className={`grid-wrap${drag ? ' drawing-mode' : ''}${
         tool === 'non-sudoku' ? ' block-mode' : ''
       }${movingGrids ? ' moving-mode' : ''}`}
-      style={{ aspectRatio: `${width} / ${height}` }}
+      style={
+        { aspectRatio: `${width} / ${height}`, '--cols': width } as React.CSSProperties
+      }
     >
+      <ClueLayer
+        width={width}
+        height={height}
+        grids={grids}
+        clues={clues}
+        nonSudoku={nonSudoku}
+      />
       <div
         className="sudoku-grid"
         role="grid"
@@ -169,7 +179,6 @@ export default function SudokuGrid({
         width={width}
         height={height}
         grids={grids}
-        clues={clues}
         drawnPath={drawnPath}
         tool={tool}
         selectedGrid={movingGrids ? selectedGrid : null}
