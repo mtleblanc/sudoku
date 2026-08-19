@@ -72,7 +72,10 @@ export default function GridOverlay({
           height={GRID_SIZE}
         />
       )}
-      {(tool === 'whisper' || tool === 'arrow' || tool === 'thermo') &&
+      {(tool === 'whisper' ||
+        tool === 'arrow' ||
+        tool === 'thermo' ||
+        tool === 'zipper') &&
         drawnPath.length > 1 && (
           <polyline
             className="whisper-line whisper-drawing"

@@ -64,6 +64,11 @@ export function useClueDrawing(
       if (active === 'whisper' || active === 'arrow' || active === 'thermo') {
         // whole-path clues: whisper line, arrow (cells[0] = sum), thermo (cells[0] = bulb).
         if (path.length >= 2) onAddClueRef.current({ type: active, cells: path });
+      } else if (active === 'zipper') {
+        // zippers need an odd length so there is a single centre cell.
+        if (path.length >= 3 && path.length % 2 === 1) {
+          onAddClueRef.current({ type: 'zipper', cells: path });
+        }
       } else if (active === 'kropki-white' || active === 'kropki-black') {
         const a = path[0];
         const b = path.find(

@@ -113,6 +113,23 @@ export default function ClueLayer({
             </g>
           );
         }
+        if (clue.type === 'zipper') {
+          const mid = clue.cells[(clue.cells.length - 1) / 2];
+          const center = mid === undefined ? null : toRowCol(mid, width);
+          return (
+            <g key={i}>
+              <polyline className="zipper-line" points={pointsFor(clue.cells, width)} />
+              {center && (
+                <circle
+                  className="zipper-center"
+                  cx={center[1] + 0.5}
+                  cy={center[0] + 0.5}
+                  r={0.14}
+                />
+              )}
+            </g>
+          );
+        }
         const a = clue.cells[0];
         const b = clue.cells[1];
         if (a === undefined || b === undefined) return null;

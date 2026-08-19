@@ -119,6 +119,19 @@
   stroke: none;
 }
 
+/* Zipper lines: a line with a marked centre cell. */
+.zipper-line {
+  fill: none;
+  stroke: var(--zipper-color);
+  stroke-width: 0.12;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.zipper-center {
+  fill: var(--zipper-color);
+  stroke: none;
+}
+
 /* Grid structure (cell separators + box/outer borders), drawn per grid. */
 .grid-line {
   stroke: var(--grid-thin);
@@ -210,6 +223,7 @@
   --non-sudoku-text: #6d28d9;
   --arrow-color: #64748b;
   --thermo-color: #94a3b8;
+  --zipper-color: #0891b2;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -228,5 +242,6 @@
     --non-sudoku-text: #ddd6fe;
     --arrow-color: #94a3b8;
     --thermo-color: #64748b;
+    --zipper-color: #22d3ee;
   }
 }
