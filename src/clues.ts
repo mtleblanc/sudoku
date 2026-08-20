@@ -6,17 +6,29 @@ import {
   blackKropki,
   arrowConstraint,
   thermoConstraint,
+  waterConstraint,
+  lavaConstraint,
+  vaultConstraint,
 } from './constraints';
 import type { GridPlacement } from './coords';
-import { gridUnits } from './coords';
+import { gridUnits, activeCells, orthoNeighbors, kingNeighbors } from './coords';
+
+// Terrain markings placed on individual cells (one per cell).
+export type TerrainType = 'water' | 'lava' | 'vault';
+export const TERRAIN_TYPES: TerrainType[] = ['water', 'lava', 'vault'];
 
 // Variant clue types the UI can place. Classic row/col/box rules are implicit.
 export type ClueType =
   'whisper' | 'kropki-white' | 'kropki-black' | 'arrow' | 'thermo' | 'zipper';
 
-// The active grid tool: digit entry, marking non-sudoku cells, managing grids,
-// or placing a clue.
-export type Tool = 'digit' | 'non-sudoku' | 'grid' | ClueType;
+// The active grid tool: digit entry, marking non-sudoku/terrain cells, managing
+// grids, or placing a clue.
+export type Tool = 'digit' | 'non-sudoku' | 'grid' | TerrainType | ClueType;
+
+// Tools that mark a cell on click (vs typing digits, dragging clues, or grids).
+export function isMarkTool(tool: Tool): boolean {
+  return tool === 'non-sudoku' || tool === 'water' || tool === 'lava' || tool === 'vault';
+}
 
 // Tools placed by dragging a path across the grid (vs click/type tools).
 export function isDragTool(tool: Tool): boolean {
@@ -86,14 +98,51 @@ export function clueToConstraint(clue: Clue): Constraint {
   return constraints[0]!;
 }
 
+// Each marked terrain cell yields a constraint centred on itself (cells[0]):
+//   water — the king-move neighbours that are also water,
+//   lava  — the orthogonal neighbours that are also lava,
+//   vault — the orthogonal neighbours that are NOT vault.
+// Neighbours are restricted to active cells, so gaps between grids never enter.
+function terrainConstraints(
+  terrain: Record<number, TerrainType>,
+  width: number,
+  height: number,
+  active: Set<number>,
+): Constraint[] {
+  const result: Constraint[] = [];
+  for (const [key, type] of Object.entries(terrain)) {
+    const cell = Number(key);
+    if (!active.has(cell)) continue;
+    if (type === 'water') {
+      const neighbours = kingNeighbors(cell, width, height).filter(
+        (n) => terrain[n] === 'water',
+      );
+      result.push(waterConstraint([cell, ...neighbours]));
+    } else if (type === 'lava') {
+      const neighbours = orthoNeighbors(cell, width, height).filter(
+        (n) => terrain[n] === 'lava',
+      );
+      result.push(lavaConstraint([cell, ...neighbours]));
+    } else {
+      const neighbours = orthoNeighbors(cell, width, height).filter(
+        (n) => active.has(n) && terrain[n] !== 'vault',
+      );
+      result.push(vaultConstraint([cell, ...neighbours]));
+    }
+  }
+  return result;
+}
+
 // Assemble the full constraint set for a puzzle: every grid's row/col/box units
 // (in canvas coordinates) with any non-sudoku cells removed, plus the placed
-// clues. A unit that loses too many cells to constrain anything is dropped.
+// clues and terrain. A unit that loses too many cells to constrain is dropped.
 export function buildConstraints(
   grids: GridPlacement[],
   width: number,
+  height: number,
   clues: Clue[],
   nonSudoku: number[],
+  terrain: Record<number, TerrainType>,
 ): Constraint[] {
   const excluded = new Set(nonSudoku);
   const classic = grids
@@ -101,5 +150,10 @@ export function buildConstraints(
     .map((cells) => cells.filter((c) => !excluded.has(c)))
     .filter((cells) => cells.length >= 2)
     .map((cells) => sudokuConstraint(cells));
-  return [...classic, ...clues.flatMap(clueToConstraints)];
+  const active = activeCells(grids, width);
+  return [
+    ...classic,
+    ...clues.flatMap(clueToConstraints),
+    ...terrainConstraints(terrain, width, height, active),
+  ];
 }

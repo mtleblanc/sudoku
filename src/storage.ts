@@ -1,6 +1,6 @@
 import type { Board } from './sudoku';
-import type { Clue } from './clues';
-import { CLUE_TYPES } from './clues';
+import type { Clue, TerrainType } from './clues';
+import { CLUE_TYPES, TERRAIN_TYPES } from './clues';
 import type { GridPlacement } from './coords';
 
 // The persisted unit: the current grid state, without any undo history.
@@ -8,6 +8,7 @@ export interface Snapshot {
   board: Board; // length width * height, row-major over the canvas
   clues: Clue[];
   nonSudoku: number[]; // cells excluded from the classic row/col/box rules
+  terrain: Record<number, TerrainType>; // per-cell water/lava/vault markings
   width: number; // canvas width; height = board.length / width
   grids: GridPlacement[]; // 9x9 placements on the canvas
 }
@@ -35,6 +36,13 @@ function isGridPlacement(v: unknown): v is GridPlacement {
   return typeof g['row'] === 'number' && typeof g['col'] === 'number';
 }
 
+function isTerrain(v: unknown): v is Record<number, TerrainType> {
+  if (typeof v !== 'object' || v === null) return false;
+  return Object.values(v as Record<string, unknown>).every(
+    (t) => typeof t === 'string' && (TERRAIN_TYPES as string[]).includes(t),
+  );
+}
+
 function isSnapshot(v: unknown): v is Snapshot {
   if (typeof v !== 'object' || v === null) return false;
   const s = v as Record<string, unknown>;
@@ -52,7 +60,8 @@ function isSnapshot(v: unknown): v is Snapshot {
     s['grids'].every(isGridPlacement) &&
     Array.isArray(s['clues']) &&
     s['clues'].every(isClue) &&
-    isNumberArray(s['nonSudoku'])
+    isNumberArray(s['nonSudoku']) &&
+    isTerrain(s['terrain'])
   );
 }
 
@@ -67,6 +76,7 @@ function normalize(parsed: unknown): Snapshot | null {
       .map((cells): Clue => ({ type: 'whisper', cells }));
   }
   if (!('nonSudoku' in o)) o['nonSudoku'] = [];
+  if (!('terrain' in o)) o['terrain'] = {};
   if (!('width' in o)) o['width'] = 9;
   if (!('grids' in o)) o['grids'] = [{ row: 0, col: 0 }];
   return isSnapshot(o) ? o : null;
@@ -78,6 +88,7 @@ function copy(s: Snapshot): Snapshot {
     board: [...s.board],
     clues: s.clues.map((c) => ({ type: c.type, cells: [...c.cells] })),
     nonSudoku: [...s.nonSudoku],
+    terrain: { ...s.terrain },
     width: s.width,
     grids: s.grids.map((g) => ({ row: g.row, col: g.col })),
   };

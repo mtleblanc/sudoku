@@ -1,4 +1,4 @@
-import type { Clue } from './clues';
+import type { Clue, TerrainType } from './clues';
 import type { GridPlacement } from './coords';
 import { GRID_SIZE, toRowCol } from './coords';
 
@@ -8,6 +8,7 @@ interface ClueLayerProps {
   grids: GridPlacement[];
   clues: Clue[];
   nonSudoku: number[];
+  terrain: Record<number, TerrainType>;
 }
 
 // "x,y" at each cell's centre, in the SVG's canvas coordinate space.
@@ -28,6 +29,7 @@ export default function ClueLayer({
   grids,
   clues,
   nonSudoku,
+  terrain,
 }: ClueLayerProps) {
   return (
     <svg
@@ -67,6 +69,19 @@ export default function ClueLayer({
           <rect
             key={`ns-${cell}`}
             className="non-sudoku-cell"
+            x={c}
+            y={r}
+            width={1}
+            height={1}
+          />
+        );
+      })}
+      {Object.entries(terrain).map(([key, type]) => {
+        const [r, c] = toRowCol(Number(key), width);
+        return (
+          <rect
+            key={`terrain-${key}`}
+            className={`terrain-cell terrain-${type}`}
             x={c}
             y={r}
             width={1}

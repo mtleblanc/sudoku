@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import type { Board } from './sudoku';
-import type { Clue, Tool } from './clues';
-import { isDragTool } from './clues';
+import type { Clue, Tool, TerrainType } from './clues';
+import { isDragTool, isMarkTool } from './clues';
 import type { GridPlacement } from './coords';
 import { toRowCol, toIndex, activeCells } from './coords';
 import { useClueDrawing } from './useClueDrawing';
@@ -18,6 +18,8 @@ interface SudokuGridProps {
   onAddClue: (clue: Clue) => void;
   nonSudoku: number[];
   onToggleNonSudoku: (index: number) => void;
+  terrain: Record<number, TerrainType>;
+  onSetTerrain: (index: number, type: TerrainType) => void;
   width: number;
   grids: GridPlacement[];
   selectedGrid: number | null;
@@ -33,6 +35,8 @@ export default function SudokuGrid({
   onAddClue,
   nonSudoku,
   onToggleNonSudoku,
+  terrain,
+  onSetTerrain,
   width,
   grids,
   selectedGrid,
@@ -61,6 +65,7 @@ export default function SudokuGrid({
   });
 
   const drag = isDragTool(tool);
+  const marking = isMarkTool(tool);
 
   const setCell = (index: number, value: number) => {
     const next = board.slice();
@@ -112,7 +117,7 @@ export default function SudokuGrid({
   return (
     <div
       className={`grid-wrap${drag ? ' drawing-mode' : ''}${
-        tool === 'non-sudoku' ? ' block-mode' : ''
+        marking ? ' block-mode' : ''
       }${movingGrids ? ' moving-mode' : ''}`}
       style={
         { aspectRatio: `${width} / ${height}`, '--cols': width } as React.CSSProperties
@@ -124,6 +129,7 @@ export default function SudokuGrid({
         grids={grids}
         clues={clues}
         nonSudoku={nonSudoku}
+        terrain={terrain}
       />
       <div
         className="sudoku-grid"
@@ -146,6 +152,12 @@ export default function SudokuGrid({
           const [row, col] = toRowCol(index, width);
           const classes = ['sudoku-cell'];
           if (blocked.has(index)) classes.push('non-sudoku');
+          const markCell =
+            tool === 'non-sudoku'
+              ? () => onToggleNonSudoku(index)
+              : tool === 'water' || tool === 'lava' || tool === 'vault'
+                ? () => onSetTerrain(index, tool)
+                : undefined;
           return (
             <input
               key={index}
@@ -163,10 +175,10 @@ export default function SudokuGrid({
               onKeyDown={(e) => handleKeyDown(index, e)}
               onFocus={(e) => e.target.select()}
               onPointerDown={
-                tool === 'non-sudoku'
+                markCell
                   ? (e) => {
                       e.preventDefault();
-                      onToggleNonSudoku(index);
+                      markCell();
                     }
                   : undefined
               }

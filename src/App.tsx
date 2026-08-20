@@ -22,13 +22,23 @@ const HINTS: Record<Tool, string> = {
   arrow: 'Drag from the sum circle out along the arrow shaft.',
   thermo: 'Drag from the bulb along the thermometer; values must increase.',
   zipper: 'Drag an odd-length line; cells equidistant from the centre sum to the centre.',
+  water: 'Click cells to mark them as water.',
+  lava: 'Click cells to mark them as lava.',
+  vault: 'Click cells to mark them as vault.',
   'non-sudoku': 'Click cells to exclude them from the classic row/column/box rules.',
   grid: 'Add grids, or drag a grid to reposition it. Click a grid to select it.',
 };
 
 // A fresh single 9x9 grid on a 9-wide canvas.
 function singleGrid(board: Board): Snapshot {
-  return { board, clues: [], nonSudoku: [], width: 9, grids: [{ row: 0, col: 0 }] };
+  return {
+    board,
+    clues: [],
+    nonSudoku: [],
+    terrain: {},
+    width: 9,
+    grids: [{ row: 0, col: 0 }],
+  };
 }
 
 export default function App() {
@@ -40,6 +50,7 @@ export default function App() {
     board,
     clues,
     nonSudoku,
+    terrain,
     width,
     grids,
     canUndo,
@@ -48,6 +59,7 @@ export default function App() {
     commitBoard,
     addClue,
     toggleNonSudoku,
+    setTerrain,
     addGrid,
     moveGrid,
     removeGrid,
@@ -75,19 +87,20 @@ export default function App() {
   };
 
   const saves = useSavedGrids(
-    { board, clues, nonSudoku, width, grids },
+    { board, clues, nonSudoku, terrain, width, grids },
     commit,
     setStatus,
   );
 
   // Autosave the current snapshot (only the current state, never the history).
   useEffect(() => {
-    saveCurrent({ board, clues, nonSudoku, width, grids });
-  }, [board, clues, nonSudoku, width, grids]);
+    saveCurrent({ board, clues, nonSudoku, terrain, width, grids });
+  }, [board, clues, nonSudoku, terrain, width, grids]);
 
   const handleSolve = () => {
+    const height = board.length / width;
     const result = new Solver(
-      buildConstraints(grids, width, clues, nonSudoku),
+      buildConstraints(grids, width, height, clues, nonSudoku, terrain),
       board.length,
     ).solve(board);
     switch (result.kind) {
@@ -123,7 +136,7 @@ export default function App() {
   // Log the current puzzle as a paste-ready object literal for test fixtures.
   const handleExport = () => {
     console.log(
-      `{ board: ${JSON.stringify(board)}, clues: ${JSON.stringify(clues)}, nonSudoku: ${JSON.stringify(nonSudoku)}, width: ${width}, grids: ${JSON.stringify(grids)} }`,
+      `{ board: ${JSON.stringify(board)}, clues: ${JSON.stringify(clues)}, nonSudoku: ${JSON.stringify(nonSudoku)}, terrain: ${JSON.stringify(terrain)}, width: ${width}, grids: ${JSON.stringify(grids)} }`,
     );
     setStatus('Puzzle logged to console');
   };
@@ -144,6 +157,8 @@ export default function App() {
           onAddClue={addClue}
           nonSudoku={nonSudoku}
           onToggleNonSudoku={toggleNonSudoku}
+          terrain={terrain}
+          onSetTerrain={setTerrain}
           width={width}
           grids={grids}
           selectedGrid={selectedGrid}

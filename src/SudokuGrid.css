@@ -61,6 +61,15 @@
 .non-sudoku-cell {
   fill: var(--non-sudoku-bg);
 }
+.terrain-water {
+  fill: var(--water-bg);
+}
+.terrain-lava {
+  fill: var(--lava-bg);
+}
+.terrain-vault {
+  fill: var(--vault-bg);
+}
 
 .whisper-line {
   fill: none;
@@ -224,6 +233,9 @@
   --arrow-color: #64748b;
   --thermo-color: #94a3b8;
   --zipper-color: #0891b2;
+  --water-bg: #bae6fd;
+  --lava-bg: #fecaca;
+  --vault-bg: #fef08a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -243,5 +255,8 @@
     --arrow-color: #94a3b8;
     --thermo-color: #64748b;
     --zipper-color: #22d3ee;
+    --water-bg: #075985;
+    --lava-bg: #7f1d1d;
+    --vault-bg: #713f12;
   }
 }

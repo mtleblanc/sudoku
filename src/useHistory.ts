@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import type { Board } from './sudoku';
-import type { Clue } from './clues';
+import type { Clue, TerrainType } from './clues';
 import type { GridPlacement } from './coords';
 import {
   addGrid as addGridOp,
@@ -38,6 +38,7 @@ export interface HistoryControls {
   board: Board;
   clues: Clue[];
   nonSudoku: number[];
+  terrain: Record<number, TerrainType>;
   width: number;
   grids: GridPlacement[];
   canUndo: boolean;
@@ -47,6 +48,7 @@ export interface HistoryControls {
   commitClues: (clues: Clue[]) => void;
   addClue: (clue: Clue) => void;
   toggleNonSudoku: (index: number) => void;
+  setTerrain: (index: number, type: TerrainType) => void;
   addGrid: () => void;
   moveGrid: (index: number, dRow: number, dCol: number) => void;
   removeGrid: (index: number) => void;
@@ -73,26 +75,35 @@ export function useHistory(
   const board = current.board;
   const clues = current.clues;
   const nonSudoku = current.nonSudoku;
+  const terrain = current.terrain;
   const width = current.width;
   const grids = current.grids;
 
   const commit = (snapshot: Snapshot) => dispatch({ type: 'commit', snapshot });
-  const commitBoard = (next: Board) =>
-    commit({ board: next, clues, nonSudoku, width, grids });
-  const commitClues = (next: Clue[]) =>
-    commit({ board, clues: next, nonSudoku, width, grids });
+  const snapshot = (): Snapshot => ({
+    board,
+    clues,
+    nonSudoku,
+    terrain,
+    width,
+    grids,
+  });
+  const commitBoard = (next: Board) => commit({ ...snapshot(), board: next });
+  const commitClues = (next: Clue[]) => commit({ ...snapshot(), clues: next });
   const addClue = (clue: Clue) => commitClues([...clues, clue]);
   const toggleNonSudoku = (index: number) =>
     commit({
-      board,
-      clues,
+      ...snapshot(),
       nonSudoku: nonSudoku.includes(index)
         ? nonSudoku.filter((c) => c !== index)
         : [...nonSudoku, index],
-      width,
-      grids,
     });
-  const snapshot = (): Snapshot => ({ board, clues, nonSudoku, width, grids });
+  const setTerrain = (index: number, type: TerrainType) => {
+    const next = { ...terrain };
+    if (next[index] === type) delete next[index];
+    else next[index] = type;
+    commit({ ...snapshot(), terrain: next });
+  };
   const addGrid = () => commit(addGridOp(snapshot()));
   const moveGrid = (index: number, dRow: number, dCol: number) =>
     commit(moveGridOp(snapshot(), index, dRow, dCol));
@@ -129,6 +140,7 @@ export function useHistory(
     board,
     clues,
     nonSudoku,
+    terrain,
     width,
     grids,
     canUndo: history.index > 0,
@@ -138,6 +150,7 @@ export function useHistory(
     commitClues,
     addClue,
     toggleNonSudoku,
+    setTerrain,
     addGrid,
     moveGrid,
     removeGrid,

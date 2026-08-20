@@ -124,9 +124,36 @@ export function gridAt(
   return null;
 }
 
+// The 4 orthogonally-adjacent canvas cells that are in bounds.
+export function orthoNeighbors(cell: number, width: number, height: number): number[] {
+  const [r, c] = toRowCol(cell, width);
+  const result: number[] = [];
+  if (r > 0) result.push(cell - width);
+  if (r < height - 1) result.push(cell + width);
+  if (c > 0) result.push(cell - 1);
+  if (c < width - 1) result.push(cell + 1);
+  return result;
+}
+
+// The up-to-8 king-move-adjacent canvas cells that are in bounds.
+export function kingNeighbors(cell: number, width: number, height: number): number[] {
+  const [r, c] = toRowCol(cell, width);
+  const result: number[] = [];
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr < 0 || nr >= height || nc < 0 || nc >= width) continue;
+      result.push(nr * width + nc);
+    }
+  }
+  return result;
+}
+
 // Canonicalize a snapshot after a grid edit: shift so the content's bounding box
-// starts at (0,0), resize the canvas to fit, and remap board/clues/nonSudoku to
-// the new width. Grids may temporarily sit at negative coords before this runs.
+// starts at (0,0), resize the canvas to fit, and remap board/clues/nonSudoku/
+// terrain to the new width. Grids may temporarily sit at negative coords first.
 export function renormalize(snap: Snapshot): Snapshot {
   const { width, board } = snap;
   let minR = Infinity;
@@ -147,6 +174,7 @@ export function renormalize(snap: Snapshot): Snapshot {
   }
   for (const clue of snap.clues) for (const cell of clue.cells) includeIndex(cell);
   for (const cell of snap.nonSudoku) includeIndex(cell);
+  for (const key of Object.keys(snap.terrain)) includeIndex(Number(key));
   board.forEach((v, i) => {
     if (v !== 0) includeIndex(i);
   });
@@ -161,10 +189,15 @@ export function renormalize(snap: Snapshot): Snapshot {
   board.forEach((v, i) => {
     if (v !== 0) newBoard[remap(i)] = v;
   });
+  const newTerrain: Snapshot['terrain'] = {};
+  for (const [key, type] of Object.entries(snap.terrain)) {
+    newTerrain[remap(Number(key))] = type;
+  }
   return {
     board: newBoard,
     clues: snap.clues.map((c) => ({ type: c.type, cells: c.cells.map(remap) })),
     nonSudoku: snap.nonSudoku.map(remap),
+    terrain: newTerrain,
     width: newWidth,
     grids: snap.grids.map((g) => ({ row: g.row - minR, col: g.col - minC })),
   };
