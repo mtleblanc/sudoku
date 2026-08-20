@@ -1,6 +1,4 @@
 /* oxlint-disable max-lines */
-import { EMPTY } from './sudoku';
-
 export class Bitfield {
   private bits: number = 0;
 
@@ -36,6 +34,20 @@ export class Bitfield {
     const bit = this.bit(v);
     const had = (this.bits & bit) !== 0;
     this.bits &= ~bit;
+    return had;
+  }
+
+  deleteGreaterThan(v: number) {
+    const mask = ~(-1 << v);
+    const had = (~mask & this.bits) !== 0;
+    this.bits &= mask;
+    return had;
+  }
+
+  deleteLessThan(v: number) {
+    const mask = -1 << (v - 1);
+    const had = (~mask & this.bits) !== 0;
+    this.bits &= mask;
     return had;
   }
 
@@ -84,8 +96,12 @@ export type Constraint = {
   prune(domains: Bitfield[]): void;
   check(grid: number[]): boolean;
   weight: number;
-  inQueue?: boolean;
+  inQueue: boolean;
 };
+
+function checkTrivial(_cells: number[]) {
+  return true;
+}
 
 function pruneSudoku(domains: Bitfield[]) {
   for (const d of domains) {
@@ -104,42 +120,8 @@ function pruneSudoku(domains: Bitfield[]) {
 }
 
 function checkSudoku(cells: number[]) {
-  return (grid: number[]) => {
-    const filled = cells.map((i) => grid[i]).filter((v) => v !== EMPTY);
-    return filled.length === new Set(filled).size;
-  };
-}
-
-function checkTrivial(_cells: number[]) {
-  return true;
-}
-
-export function sudokuConstraint(cells: number[]): Constraint {
-  return {
-    cells: cells,
-    prune: pruneSudoku,
-    check: checkSudoku(cells),
-    weight: 1,
-  };
-}
-
-export function row(r: number): Constraint {
-  const cells = Array.from({ length: 9 }, (_, i) => i + r * 9);
-  return sudokuConstraint(cells);
-}
-export function column(c: number): Constraint {
-  const cells = Array.from({ length: 9 }, (_, i) => i * 9 + c);
-  return sudokuConstraint(cells);
-}
-
-export function box(b: number): Constraint {
-  const cells = [];
-  const boxStart = Math.floor(b / 3) * 27 + (b % 3) * 3;
-  for (let x = 0; x < 3; ++x)
-    for (let y = 0; y < 3; ++y) {
-      cells.push(boxStart + x + y * 9);
-    }
-  return sudokuConstraint(cells);
+  const filled = cells.filter((v) => v !== 0);
+  return filled.length === new Set(filled).size;
 }
 
 function pruneWhisper(domains: Bitfield[]) {
@@ -164,21 +146,12 @@ function pruneWhisper(domains: Bitfield[]) {
   }
 }
 
-export function germanWhisper(cells: number[]): Constraint {
-  return {
-    cells: cells,
-    prune: pruneWhisper,
-    check: checkTrivial,
-    weight: 1,
-  };
-}
-
 function pruneWhiteKropki(domains: Bitfield[]) {
   if (domains.length !== 2) throw new Error('Kropki constraint not on 2 cells');
   const l = domains[0]!;
   const r = domains[1]!;
   for (const v of l) {
-    // NB has properly returns false on .has(0) or .has(10) since 1 << -1 just does a rotate right
+    // NB has properly returns false on .has(0) or .has(10) since 1 << -1 does 1 << 31
     if (!r.has(v - 1) && !r.has(v + 1)) {
       l.delete(v);
     }
@@ -206,24 +179,6 @@ function pruneBlackKropki(domains: Bitfield[]) {
   }
 }
 
-export function whiteKropki(cells: [number, number]): Constraint {
-  return {
-    cells: cells,
-    prune: pruneWhiteKropki,
-    check: checkTrivial,
-    weight: 1,
-  };
-}
-
-export function blackKropki(cells: [number, number]): Constraint {
-  return {
-    cells: cells,
-    prune: pruneBlackKropki,
-    check: checkTrivial,
-    weight: 1,
-  };
-}
-
 // removes values that would be too large/too small if all other values were min/maxed as appropriate
 // we skip the minSum < minHead case as we don't expect it to do much pruning, the limit <= mins[i]
 // check would almost always be true
@@ -235,94 +190,60 @@ function pruneArrow(domains: Bitfield[]) {
   const head = domains[0]!;
   const mins = domains.map((d) => d.min());
   const maxes = domains.map((d) => d.max());
-  const maxHead = maxes[0]!;
+  let maxHead = maxes[0]!;
   const minHead = mins[0]!;
   const minSum = mins.reduce((l, r) => l + r) - minHead;
   const maxSum = maxes.reduce((l, r) => l + r) - maxHead;
-  if (minSum > minHead) {
-    for (const v of head) {
-      if (v < minSum) head.delete(v);
-    }
+  head.deleteLessThan(minSum);
+  head.deleteGreaterThan(maxSum);
+  maxHead = head.max();
+  const range = maxHead - minSum;
+  for (const [i, d] of domains.entries()) {
+    if (i === 0) continue;
+    d.deleteGreaterThan(mins[i]! + range);
   }
-  if (maxSum < maxHead) {
-    for (const v of head) {
-      if (v > maxSum) head.delete(v);
-    }
-  } else {
-    // maxHead *may* have changed when clearing out the heads that were too low, but only if all head values were removed,
-    // in which case this is a bit of extra but harmless work
-    const range = maxHead - minSum;
-    for (const [i, d] of domains.entries()) {
-      if (i === 0) continue;
-      const limit = mins[i]! + range;
-      if (limit >= maxes[i]!) continue;
-      for (const v of d) {
-        if (v > limit) d.delete(v);
-      }
-    }
-  }
-}
-
-export function arrowConstraint(cells: number[]): Constraint {
-  return {
-    cells: cells,
-    prune: pruneArrow,
-    check: checkTrivial,
-    weight: 1,
-  };
 }
 
 function pruneThermo(domains: Bitfield[]) {
-  for (const [i, d] of domains.entries()) {
-    if (i > 0) {
-      const prev = domains[i - 1]!.min();
-      if (d.min() > prev) continue;
-      for (const v of d) if (v <= prev) d.delete(v);
-    }
-    if (i + 1 < domains.length) {
-      const next = domains[i + 1]!.max();
-      if (d.max() < next) continue;
-      for (const v of d) if (v >= next) d.delete(v);
-    }
+  for (let i = domains.length - 1; i >= 1; --i) {
+    const prev = domains[i - 1]!;
+    const next = domains[i]!;
+    prev.deleteGreaterThan(next.max() - 1);
+    next.deleteLessThan(prev.min() + 1);
   }
 }
 
-export function thermoConstraint(cells: number[]): Constraint {
-  return {
-    cells: cells,
-    prune: pruneThermo,
-    check: checkTrivial,
-    weight: 1,
-  };
+function pruneSlowThermo(domains: Bitfield[]) {
+  for (let i = domains.length - 1; i >= 1; --i) {
+    const prev = domains[i - 1]!;
+    const next = domains[i]!;
+    prev.deleteGreaterThan(next.max());
+    next.deleteLessThan(prev.min());
+  }
 }
 
 function pruneWater(domains: Bitfield[]) {
   if (domains.length === 0) return;
   const centre = domains[0]!;
+  const neighbourUnion = domains.slice(1).reduce((l, r) => l.union(r));
   for (const v of centre) {
-    if (!domains.some((d) => d.has(v - 1) || d.has(v + 1))) centre.delete(v);
+    if (!neighbourUnion.has(v - 1) && !neighbourUnion.has(v + 1)) centre.delete(v);
   }
-}
-
-export function waterConstraint(cells: number[]): Constraint {
-  return { cells: cells, prune: pruneWater, check: checkTrivial, weight: 1 };
 }
 
 function pruneVault(domains: Bitfield[]) {
   if (domains.length < 2) return;
   const centre = domains[0]!;
-  for (const v of centre) {
-    if (!domains.every((d) => d.min() < v)) centre.delete(v);
-  }
+  const maxMin = domains
+    .slice(1)
+    .map((d) => d.min())
+    .reduce((l, r) => Math.max(l, r));
+  centre.deleteLessThan(maxMin + 1);
   const max = centre.max();
   for (const d of domains) {
-    if (d.max() < max) continue;
-    for (const v of d) if (v >= max) d.delete(v);
+    if (d === centre) continue;
+    d.deleteGreaterThan(max - 1);
   }
-}
-
-export function vaultConstraint(cells: number[]): Constraint {
-  return { cells: cells, prune: pruneVault, check: checkTrivial, weight: 1 };
 }
 
 function pruneLava(domains: Bitfield[]) {
@@ -347,6 +268,44 @@ function pruneLava(domains: Bitfield[]) {
   }
 }
 
-export function lavaConstraint(cells: number[]): Constraint {
-  return { cells: cells, prune: pruneLava, check: checkTrivial, weight: 1 };
+function makeConstraint(
+  pruneFunction: (domains: Bitfield[]) => void,
+  checkFunction: (cells: number[]) => boolean = checkTrivial,
+): (cells: number[]) => Constraint {
+  return (cells) => ({
+    cells: cells,
+    prune: pruneFunction,
+    check: checkFunction,
+    weight: 1,
+    inQueue: false,
+  });
 }
+
+export const Constraints = {
+  sudoku: makeConstraint(pruneSudoku, checkSudoku),
+  whiteKropki: makeConstraint(pruneWhiteKropki),
+  blackKropki: makeConstraint(pruneBlackKropki),
+  germanWhisper: makeConstraint(pruneWhisper),
+  arrow: makeConstraint(pruneArrow),
+  thermo: makeConstraint(pruneThermo),
+  slowThermo: makeConstraint(pruneSlowThermo),
+  water: makeConstraint(pruneWater),
+  lava: makeConstraint(pruneLava),
+  vault: makeConstraint(pruneVault),
+};
+
+function boxCells(b: number) {
+  const cells = [];
+  const boxStart = Math.floor(b / 3) * 27 + (b % 3) * 3;
+  for (let x = 0; x < 3; ++x)
+    for (let y = 0; y < 3; ++y) {
+      cells.push(boxStart + x + y * 9);
+    }
+  return cells;
+}
+
+export const box = (i: number) => Constraints.sudoku(boxCells(i));
+export const row = (r: number) =>
+  Constraints.sudoku(Array.from({ length: 9 }, (_, i) => i + r * 9));
+export const column = (c: number) =>
+  Constraints.sudoku(Array.from({ length: 9 }, (_, i) => i * 9 + c));

@@ -1,15 +1,5 @@
 import type { Constraint } from './constraints';
-import {
-  sudokuConstraint,
-  germanWhisper,
-  whiteKropki,
-  blackKropki,
-  arrowConstraint,
-  thermoConstraint,
-  waterConstraint,
-  lavaConstraint,
-  vaultConstraint,
-} from './constraints';
+import { Constraints } from './constraints';
 import type { GridPlacement } from './coords';
 import { gridUnits, activeCells, orthoNeighbors, kingNeighbors } from './coords';
 
@@ -65,7 +55,7 @@ function zipperConstraints(cells: number[]): Constraint[] {
   const center = cells[mid]!;
   const arrows: Constraint[] = [];
   for (let i = 1; i <= mid; i++) {
-    arrows.push(arrowConstraint([center, cells[mid - i]!, cells[mid + i]!]));
+    arrows.push(Constraints.arrow([center, cells[mid - i]!, cells[mid + i]!]));
   }
   return arrows;
 }
@@ -75,15 +65,15 @@ function zipperConstraints(cells: number[]): Constraint[] {
 export function clueToConstraints(clue: Clue): Constraint[] {
   switch (clue.type) {
     case 'whisper':
-      return [germanWhisper(clue.cells)];
+      return [Constraints.germanWhisper(clue.cells)];
     case 'kropki-white':
-      return [whiteKropki([clue.cells[0]!, clue.cells[1]!])];
+      return [Constraints.whiteKropki([clue.cells[0]!, clue.cells[1]!])];
     case 'kropki-black':
-      return [blackKropki([clue.cells[0]!, clue.cells[1]!])];
+      return [Constraints.blackKropki([clue.cells[0]!, clue.cells[1]!])];
     case 'arrow':
-      return [arrowConstraint(clue.cells)];
+      return [Constraints.arrow(clue.cells)];
     case 'thermo':
-      return [thermoConstraint(clue.cells)];
+      return [Constraints.thermo(clue.cells)];
     case 'zipper':
       return zipperConstraints(clue.cells);
   }
@@ -117,17 +107,17 @@ function terrainConstraints(
       const neighbours = kingNeighbors(cell, width, height).filter(
         (n) => terrain[n] === 'water',
       );
-      result.push(waterConstraint([cell, ...neighbours]));
+      result.push(Constraints.water([cell, ...neighbours]));
     } else if (type === 'lava') {
       const neighbours = orthoNeighbors(cell, width, height).filter(
         (n) => terrain[n] === 'lava',
       );
-      result.push(lavaConstraint([cell, ...neighbours]));
+      result.push(Constraints.lava([cell, ...neighbours]));
     } else {
       const neighbours = orthoNeighbors(cell, width, height).filter(
         (n) => active.has(n) && terrain[n] !== 'vault',
       );
-      result.push(vaultConstraint([cell, ...neighbours]));
+      result.push(Constraints.vault([cell, ...neighbours]));
     }
   }
   return result;
@@ -149,7 +139,7 @@ export function buildConstraints(
     .flatMap((grid) => gridUnits(grid, width))
     .map((cells) => cells.filter((c) => !excluded.has(c)))
     .filter((cells) => cells.length >= 2)
-    .map((cells) => sudokuConstraint(cells));
+    .map((cells) => Constraints.sudoku(cells));
   const active = activeCells(grids, width);
   return [
     ...classic,

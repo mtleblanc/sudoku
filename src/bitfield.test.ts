@@ -35,6 +35,14 @@ describe('Bitfield membership', () => {
     expect(b.size).toBe(8);
   });
 
+  test('deleteLessThan() removes correct digits and reports change', () => {
+    const b = Bitfield.full();
+    expect(b.deleteLessThan(5)).toBe(true);
+    expect(toArray(b)).toEqual([5, 6, 7, 8, 9]);
+    expect(b.deleteLessThan(5)).toBe(false);
+    expect(toArray(b)).toEqual([5, 6, 7, 8, 9]);
+  });
+
   test('clear() empties the domain', () => {
     const b = new Bitfield(0b111111111);
     b.clear();

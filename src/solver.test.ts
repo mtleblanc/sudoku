@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { Solver } from './solver';
 import type { SolveResult } from './solver';
-import { row, column, box, germanWhisper } from './constraints';
+import { box, column, Constraints, row } from './constraints';
 import type { Constraint } from './constraints';
 import { clueToConstraint } from './clues';
 import type { Clue } from './clues';
@@ -114,7 +114,10 @@ describe('Solver — classic sudoku', () => {
         [74, 75],
       ],
     };
-    const solver = new Solver([...classicConstraints(), ...whispers.map(germanWhisper)]);
+    const solver = new Solver([
+      ...classicConstraints(),
+      ...whispers.map(Constraints.germanWhisper),
+    ]);
     expect(solver.solve(board).kind).toBe('solved');
   });
 
