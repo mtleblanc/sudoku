@@ -141,6 +141,25 @@
   stroke: none;
 }
 
+/* Keyed renban: the drawn path, plus a ring on the length cell (cells[0]). */
+.renban-line {
+  fill: none;
+  stroke: var(--renban-color);
+  stroke-width: 0.18;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+.renban-line.renban-pending {
+  stroke-dasharray: 0.18 0.18;
+  opacity: 0.9;
+}
+.renban-length {
+  fill: none;
+  stroke: var(--renban-color);
+  stroke-width: 0.06;
+}
+
 /* Grid structure (cell separators + box/outer borders), drawn per grid. */
 .grid-line {
   stroke: var(--grid-thin);
@@ -233,6 +252,7 @@
   --arrow-color: #64748b;
   --thermo-color: #94a3b8;
   --zipper-color: #0891b2;
+  --renban-color: #9333ea;
   --water-bg: #bae6fd;
   --lava-bg: #fecaca;
   --vault-bg: #fef08a;
@@ -255,6 +275,7 @@
     --arrow-color: #94a3b8;
     --thermo-color: #64748b;
     --zipper-color: #22d3ee;
+    --renban-color: #c084fc;
     --water-bg: #075985;
     --lava-bg: #7f1d1d;
     --vault-bg: #713f12;

@@ -8,6 +8,7 @@ const TOOLS: { tool: Tool; label: string }[] = [
   { tool: 'arrow', label: 'Arrow' },
   { tool: 'thermo', label: 'Thermo' },
   { tool: 'zipper', label: 'Zipper' },
+  { tool: 'keyed-renban', label: 'Keyed renban' },
   { tool: 'water', label: 'Water' },
   { tool: 'lava', label: 'Lava' },
   { tool: 'vault', label: 'Vault' },

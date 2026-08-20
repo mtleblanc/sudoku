@@ -11,6 +11,7 @@ interface GridOverlayProps {
   tool: Tool;
   selectedGrid: number | null;
   gridPreview: GridPreview | null;
+  pendingRenban: number[] | null;
 }
 
 // "x,y" at each cell's centre, in the SVG's canvas coordinate space.
@@ -33,6 +34,7 @@ export default function GridOverlay({
   tool,
   selectedGrid,
   gridPreview,
+  pendingRenban,
 }: GridOverlayProps) {
   const lines = grids.flatMap(gridLines);
   const selected = selectedGrid === null ? undefined : grids[selectedGrid];
@@ -75,13 +77,20 @@ export default function GridOverlay({
       {(tool === 'whisper' ||
         tool === 'arrow' ||
         tool === 'thermo' ||
-        tool === 'zipper') &&
+        tool === 'zipper' ||
+        tool === 'keyed-renban') &&
         drawnPath.length > 1 && (
           <polyline
             className="whisper-line whisper-drawing"
             points={pointsFor(drawnPath, width)}
           />
         )}
+      {pendingRenban && pendingRenban.length > 1 && (
+        <polyline
+          className="renban-line renban-pending"
+          points={pointsFor(pendingRenban, width)}
+        />
+      )}
     </svg>
   );
 }

@@ -47,12 +47,8 @@ export default function SudokuGrid({
   const blocked = useMemo(() => new Set(nonSudoku), [nonSudoku]);
   const active = useMemo(() => activeCells(grids, width), [grids, width]);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const { gridRef, drawnPath, onPointerDown, onPointerMove } = useClueDrawing(
-    tool,
-    onAddClue,
-    width,
-    height,
-  );
+  const { gridRef, drawnPath, pendingRenban, onPointerDown, onPointerMove } =
+    useClueDrawing(tool, onAddClue, width, height);
   const movingGrids = tool === 'grid';
   const gridEditing = useGridEditing({
     gridRef,
@@ -195,6 +191,7 @@ export default function SudokuGrid({
         tool={tool}
         selectedGrid={movingGrids ? selectedGrid : null}
         gridPreview={gridEditing.preview}
+        pendingRenban={pendingRenban}
       />
     </div>
   );

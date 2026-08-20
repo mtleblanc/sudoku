@@ -145,6 +145,26 @@ export default function ClueLayer({
             </g>
           );
         }
+        if (clue.type === 'keyed-renban') {
+          const lengthCell = clue.cells[0];
+          const path = clue.cells.slice(1);
+          const lengthPos = lengthCell === undefined ? null : toRowCol(lengthCell, width);
+          return (
+            <g key={i}>
+              {path.length > 1 && (
+                <polyline className="renban-line" points={pointsFor(path, width)} />
+              )}
+              {lengthPos && (
+                <circle
+                  className="renban-length"
+                  cx={lengthPos[1] + 0.5}
+                  cy={lengthPos[0] + 0.5}
+                  r={0.42}
+                />
+              )}
+            </g>
+          );
+        }
         const a = clue.cells[0];
         const b = clue.cells[1];
         if (a === undefined || b === undefined) return null;

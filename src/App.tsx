@@ -22,6 +22,8 @@ const HINTS: Record<Tool, string> = {
   arrow: 'Drag from the sum circle out along the arrow shaft.',
   thermo: 'Drag from the bulb along the thermometer; values must increase.',
   zipper: 'Drag an odd-length line; cells equidistant from the centre sum to the centre.',
+  'keyed-renban':
+    'Drag the renban path, then click a cell to set its length (Esc to cancel).',
   water: 'Click cells to mark them as water.',
   lava: 'Click cells to mark them as lava.',
   vault: 'Click cells to mark them as vault.',

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Clue, Tool } from './clues';
 import { isDragTool } from './clues';
-import { toRowCol } from './coords';
+import { toRowCol, cellFromPointer } from './coords';
 
 // Fraction of each cell, per side, treated as a dead zone. A cell only joins the
 // path when the pointer crosses its central region, so clipping the corner of a
@@ -19,13 +19,15 @@ function orthogonallyAdjacent(a: number, b: number, width: number): boolean {
 export interface ClueDrawing {
   gridRef: React.RefObject<HTMLDivElement | null>;
   drawnPath: number[];
+  // A keyed-renban path awaiting its length cell (phase 2), or null.
+  pendingRenban: number[] | null;
   onPointerDown: (e: React.PointerEvent) => void;
   onPointerMove: (e: React.PointerEvent) => void;
 }
 
-// Pointer-drag placement of variant clues over the canvas. A whisper/arrow is
-// the whole drag path; a kropki dot is the start cell plus the first
-// orthogonally-adjacent cell the drag enters. In non-drag tools it does nothing.
+// Pointer-drag placement of variant clues over the canvas. Most drag clues commit
+// on release; a keyed-renban is two phases: drag the path, then click the length
+// cell (which becomes cells[0], the path following as cells[1..]).
 export function useClueDrawing(
   tool: Tool,
   onAddClue: (clue: Clue) => void,
@@ -39,6 +41,7 @@ export function useClueDrawing(
   const drawingRef = useRef(false);
   const pathRef = useRef<number[]>([]);
   const [drawnPath, setDrawnPath] = useState<number[]>([]);
+  const [pendingRenban, setPendingRenban] = useState<number[] | null>(null);
   const onAddClueRef = useRef(onAddClue);
   onAddClueRef.current = onAddClue;
   const toolRef = useRef(tool);
@@ -47,7 +50,8 @@ export function useClueDrawing(
   widthRef.current = width;
 
   useEffect(() => {
-    // Reset any in-progress drawing whenever the active tool isn't a drag tool.
+    // Any tool change abandons an in-progress path or pending renban.
+    setPendingRenban(null);
     if (!isDragTool(tool)) {
       drawingRef.current = false;
       pathRef.current = [];
@@ -69,6 +73,9 @@ export function useClueDrawing(
         if (path.length >= 3 && path.length % 2 === 1) {
           onAddClueRef.current({ type: 'zipper', cells: path });
         }
+      } else if (active === 'keyed-renban') {
+        // Phase 1: hold the path; the next cell click supplies the length cell.
+        if (path.length >= 2) setPendingRenban(path);
       } else if (active === 'kropki-white' || active === 'kropki-black') {
         const a = path[0];
         const b = path.find(
@@ -87,6 +94,15 @@ export function useClueDrawing(
       window.removeEventListener('pointercancel', finish);
     };
   }, [tool]);
+
+  // Escape abandons a pending keyed-renban path.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPendingRenban(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Cell under the pointer, or null if outside the canvas or within a cell's dead
   // zone (near its edges/corners).
@@ -121,6 +137,16 @@ export function useClueDrawing(
 
   const onPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
+    // Phase 2 of a keyed-renban: this click picks the length cell (cells[0]).
+    if (pendingRenban) {
+      const el = gridRef.current;
+      const cell = el ? cellFromPointer(el, e.clientX, e.clientY, width, height) : null;
+      if (cell !== null) {
+        onAddClueRef.current({ type: 'keyed-renban', cells: [cell, ...pendingRenban] });
+        setPendingRenban(null);
+      }
+      return;
+    }
     drawingRef.current = true;
     const index = cellAt(e.clientX, e.clientY);
     pathRef.current = index === null ? [] : [index];
@@ -133,5 +159,5 @@ export function useClueDrawing(
     if (index !== null) pushCell(index);
   };
 
-  return { gridRef, drawnPath, onPointerDown, onPointerMove };
+  return { gridRef, drawnPath, pendingRenban, onPointerDown, onPointerMove };
 }

@@ -9,7 +9,13 @@ export const TERRAIN_TYPES: TerrainType[] = ['water', 'lava', 'vault'];
 
 // Variant clue types the UI can place. Classic row/col/box rules are implicit.
 export type ClueType =
-  'whisper' | 'kropki-white' | 'kropki-black' | 'arrow' | 'thermo' | 'zipper';
+  | 'whisper'
+  | 'kropki-white'
+  | 'kropki-black'
+  | 'arrow'
+  | 'thermo'
+  | 'zipper'
+  | 'keyed-renban';
 
 // The active grid tool: digit entry, marking non-sudoku/terrain cells, managing
 // grids, or placing a clue.
@@ -28,7 +34,8 @@ export function isDragTool(tool: Tool): boolean {
     tool === 'kropki-black' ||
     tool === 'arrow' ||
     tool === 'thermo' ||
-    tool === 'zipper'
+    tool === 'zipper' ||
+    tool === 'keyed-renban'
   );
 }
 
@@ -44,6 +51,7 @@ export const CLUE_TYPES: ClueType[] = [
   'arrow',
   'thermo',
   'zipper',
+  'keyed-renban',
 ];
 
 // An odd-length zipper: cells equidistant from the centre sum to the centre
@@ -76,6 +84,8 @@ export function clueToConstraints(clue: Clue): Constraint[] {
       return [Constraints.thermo(clue.cells)];
     case 'zipper':
       return zipperConstraints(clue.cells);
+    case 'keyed-renban':
+      return [Constraints.keyedRenban(clue.cells)];
   }
 }
 
