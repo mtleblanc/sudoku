@@ -117,14 +117,23 @@ export default function ClueLayer({
             </g>
           );
         }
-        if (clue.type === 'thermo') {
+        if (clue.type === 'thermo' || clue.type === 'slow-thermo') {
           const bulb = clue.cells[0];
           if (bulb === undefined) return null;
           const [br, bc] = toRowCol(bulb, width);
+          const cls = clue.type === 'slow-thermo' ? ' slow' : '';
           return (
             <g key={i}>
-              <polyline className="thermo-shaft" points={pointsFor(clue.cells, width)} />
-              <circle className="thermo-bulb" cx={bc + 0.5} cy={br + 0.5} r={0.34} />
+              <polyline
+                className={`thermo-shaft${cls}`}
+                points={pointsFor(clue.cells, width)}
+              />
+              <circle
+                className={`thermo-bulb${cls}`}
+                cx={bc + 0.5}
+                cy={br + 0.5}
+                r={0.34}
+              />
             </g>
           );
         }

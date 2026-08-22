@@ -65,8 +65,13 @@ export function useClueDrawing(
       pathRef.current = [];
       setDrawnPath([]);
       const active = toolRef.current;
-      if (active === 'whisper' || active === 'arrow' || active === 'thermo') {
-        // whole-path clues: whisper line, arrow (cells[0] = sum), thermo (cells[0] = bulb).
+      if (
+        active === 'whisper' ||
+        active === 'arrow' ||
+        active === 'thermo' ||
+        active === 'slow-thermo'
+      ) {
+        // whole-path clues: whisper line, arrow (cells[0] = sum), thermo/slow-thermo (cells[0] = bulb).
         if (path.length >= 2) onAddClueRef.current({ type: active, cells: path });
       } else if (active === 'zipper') {
         // zippers need an odd length so there is a single centre cell.

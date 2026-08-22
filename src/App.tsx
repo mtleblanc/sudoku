@@ -21,6 +21,7 @@ const HINTS: Record<Tool, string> = {
   'kropki-black': 'Drag between two adjacent cells to place a black (ratio 2) dot.',
   arrow: 'Drag from the sum circle out along the arrow shaft.',
   thermo: 'Drag from the bulb along the thermometer; values must increase.',
+  'slow-thermo': 'Drag from the bulb; values must not decrease (equal is allowed).',
   zipper: 'Drag an odd-length line; cells equidistant from the centre sum to the centre.',
   'keyed-renban':
     'Drag the renban path, then click a cell to set its length (Esc to cancel).',

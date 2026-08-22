@@ -77,6 +77,7 @@ export default function GridOverlay({
       {(tool === 'whisper' ||
         tool === 'arrow' ||
         tool === 'thermo' ||
+        tool === 'slow-thermo' ||
         tool === 'zipper' ||
         tool === 'keyed-renban') &&
         drawnPath.length > 1 && (

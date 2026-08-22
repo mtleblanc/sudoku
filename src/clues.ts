@@ -14,6 +14,7 @@ export type ClueType =
   | 'kropki-black'
   | 'arrow'
   | 'thermo'
+  | 'slow-thermo'
   | 'zipper'
   | 'keyed-renban';
 
@@ -34,6 +35,7 @@ export function isDragTool(tool: Tool): boolean {
     tool === 'kropki-black' ||
     tool === 'arrow' ||
     tool === 'thermo' ||
+    tool === 'slow-thermo' ||
     tool === 'zipper' ||
     tool === 'keyed-renban'
   );
@@ -50,6 +52,7 @@ export const CLUE_TYPES: ClueType[] = [
   'kropki-black',
   'arrow',
   'thermo',
+  'slow-thermo',
   'zipper',
   'keyed-renban',
 ];
@@ -102,6 +105,8 @@ export function clueToConstraints(clue: Clue): Constraint[] {
       return [Constraints.arrow(clue.cells)];
     case 'thermo':
       return [Constraints.thermo(clue.cells)];
+    case 'slow-thermo':
+      return [Constraints.slowThermo(clue.cells)];
     case 'zipper':
       return zipperConstraints(clue.cells);
     case 'keyed-renban':
