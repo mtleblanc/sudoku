@@ -47,6 +47,7 @@ export interface HistoryControls {
   commitBoard: (board: Board) => void;
   commitClues: (clues: Clue[]) => void;
   addClue: (clue: Clue) => void;
+  eraseClueAt: (cell: number) => void;
   toggleNonSudoku: (index: number) => void;
   setTerrain: (index: number, type: TerrainType) => void;
   addGrid: () => void;
@@ -91,6 +92,16 @@ export function useHistory(
   const commitBoard = (next: Board) => commit({ ...snapshot(), board: next });
   const commitClues = (next: Clue[]) => commit({ ...snapshot(), clues: next });
   const addClue = (clue: Clue) => commitClues([...clues, clue]);
+  // Remove the topmost (last-added) clue passing through a cell; no-op if none,
+  // so it never adds an empty history entry.
+  const eraseClueAt = (cell: number) => {
+    for (let i = clues.length - 1; i >= 0; i--) {
+      if (clues[i]!.cells.includes(cell)) {
+        commitClues(clues.filter((_, j) => j !== i));
+        return;
+      }
+    }
+  };
   const toggleNonSudoku = (index: number) =>
     commit({
       ...snapshot(),
@@ -149,6 +160,7 @@ export function useHistory(
     commitBoard,
     commitClues,
     addClue,
+    eraseClueAt,
     toggleNonSudoku,
     setTerrain,
     addGrid,

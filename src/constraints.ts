@@ -271,11 +271,10 @@ function pruneLava(domains: Bitfield[]) {
 function pruneKeyedRenban(domains: Bitfield[]) {
   if (domains.length === 0) return;
   const key = domains[0]!;
-  const renbanLength = domains.length - 1;
-  key.deleteGreaterThan(renbanLength);
-  // for the moment, we'll only prune if the key is fixed, will add disjunction later if needed
-  if (key.size !== 1) return;
   const len = key.min();
+  const renbanLength = domains.length - 1;
+  // for the moment, we'll only prune if the key is fixed, will add disjunction later if needed
+  if (key.size !== 1 || len !== renbanLength) return;
   const renban = domains.slice(1, 1 + len);
   const range = renban.reduce((l, r) => l.union(r));
   let continguousStart = range.min();
@@ -293,6 +292,11 @@ function pruneKeyedRenban(domains: Bitfield[]) {
     last = v;
   }
   pruneRangeIfShort(continguousStart, last);
+}
+
+function pruneKeyedRenbanBound(domains: Bitfield[]) {
+  if (domains.length === 0) return;
+  domains[0]!.deleteGreaterThan(domains.length - 1);
 }
 
 function makeConstraint(
@@ -320,6 +324,7 @@ export const Constraints = {
   lava: makeConstraint(pruneLava),
   vault: makeConstraint(pruneVault),
   keyedRenban: makeConstraint(pruneKeyedRenban),
+  keyedRenbanBound: makeConstraint(pruneKeyedRenbanBound),
 };
 
 function boxCells(b: number) {

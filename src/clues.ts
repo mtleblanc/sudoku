@@ -17,9 +17,9 @@ export type ClueType =
   | 'zipper'
   | 'keyed-renban';
 
-// The active grid tool: digit entry, marking non-sudoku/terrain cells, managing
-// grids, or placing a clue.
-export type Tool = 'digit' | 'non-sudoku' | 'grid' | TerrainType | ClueType;
+// The active grid tool: digit entry, marking non-sudoku/terrain cells, erasing
+// clues, managing grids, or placing a clue.
+export type Tool = 'digit' | 'non-sudoku' | 'grid' | 'erase' | TerrainType | ClueType;
 
 // Tools that mark a cell on click (vs typing digits, dragging clues, or grids).
 export function isMarkTool(tool: Tool): boolean {
@@ -68,6 +68,26 @@ function zipperConstraints(cells: number[]): Constraint[] {
   return arrows;
 }
 
+// A length-keyed renban: cells[0] is the length cell, cells[1..] the drawn path.
+// The key's value picks how many path cells (from the start) form the renban, so
+// we emit one gated constraint per candidate length k (each fires only when the
+// key resolves to k) plus a bound constraint keeping the key ≤ the reachable
+// length. Coverage thus matches applicability — unreachable tail cells (beyond
+// the key, or past index 9) never enter a constraint, so they don't inflate
+// search priority. maxK caps at 9 since a renban can't exceed 9 consecutive digits.
+function keyedRenbanConstraints(cells: number[]): Constraint[] {
+  const key = cells[0];
+  const path = cells.slice(1);
+  const maxK = Math.min(path.length, 9);
+  if (key === undefined || maxK < 2) return [];
+  const result: Constraint[] = [];
+  for (let k = 2; k <= maxK; k++) {
+    result.push(Constraints.keyedRenban([key, ...path.slice(0, k)]));
+  }
+  result.push(Constraints.keyedRenbanBound([key, ...path.slice(0, maxK)]));
+  return result;
+}
+
 // Map a placed clue to the solver constraint(s) the user implemented. Most
 // clues are one constraint; a zipper decomposes into several arrows.
 export function clueToConstraints(clue: Clue): Constraint[] {
@@ -85,7 +105,7 @@ export function clueToConstraints(clue: Clue): Constraint[] {
     case 'zipper':
       return zipperConstraints(clue.cells);
     case 'keyed-renban':
-      return [Constraints.keyedRenban(clue.cells)];
+      return keyedRenbanConstraints(clue.cells);
   }
 }
 

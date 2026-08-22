@@ -20,6 +20,7 @@ interface SudokuGridProps {
   onToggleNonSudoku: (index: number) => void;
   terrain: Record<number, TerrainType>;
   onSetTerrain: (index: number, type: TerrainType) => void;
+  onEraseCell: (index: number) => void;
   width: number;
   grids: GridPlacement[];
   selectedGrid: number | null;
@@ -37,6 +38,7 @@ export default function SudokuGrid({
   onToggleNonSudoku,
   terrain,
   onSetTerrain,
+  onEraseCell,
   width,
   grids,
   selectedGrid,
@@ -61,7 +63,7 @@ export default function SudokuGrid({
   });
 
   const drag = isDragTool(tool);
-  const marking = isMarkTool(tool);
+  const marking = isMarkTool(tool) || tool === 'erase';
 
   const setCell = (index: number, value: number) => {
     const next = board.slice();
@@ -153,7 +155,9 @@ export default function SudokuGrid({
               ? () => onToggleNonSudoku(index)
               : tool === 'water' || tool === 'lava' || tool === 'vault'
                 ? () => onSetTerrain(index, tool)
-                : undefined;
+                : tool === 'erase'
+                  ? () => onEraseCell(index)
+                  : undefined;
           return (
             <input
               key={index}

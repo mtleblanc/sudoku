@@ -28,6 +28,7 @@ const HINTS: Record<Tool, string> = {
   lava: 'Click cells to mark them as lava.',
   vault: 'Click cells to mark them as vault.',
   'non-sudoku': 'Click cells to exclude them from the classic row/column/box rules.',
+  erase: 'Click a cell to remove a clue passing through it (topmost first).',
   grid: 'Add grids, or drag a grid to reposition it. Click a grid to select it.',
 };
 
@@ -60,6 +61,7 @@ export default function App() {
     commit,
     commitBoard,
     addClue,
+    eraseClueAt,
     toggleNonSudoku,
     setTerrain,
     addGrid,
@@ -161,6 +163,7 @@ export default function App() {
           onToggleNonSudoku={toggleNonSudoku}
           terrain={terrain}
           onSetTerrain={setTerrain}
+          onEraseCell={eraseClueAt}
           width={width}
           grids={grids}
           selectedGrid={selectedGrid}

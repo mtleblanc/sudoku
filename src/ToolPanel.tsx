@@ -13,6 +13,7 @@ const TOOLS: { tool: Tool; label: string }[] = [
   { tool: 'lava', label: 'Lava' },
   { tool: 'vault', label: 'Vault' },
   { tool: 'non-sudoku', label: 'Non-sudoku' },
+  { tool: 'erase', label: 'Erase clue' },
   { tool: 'grid', label: 'Grids' },
 ];
 
